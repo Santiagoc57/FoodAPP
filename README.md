@@ -1,36 +1,92 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nevera Fácil 🫕
 
-## Getting Started
+> Marca lo que tienes y te decimos qué puedes cocinar.
 
-First, run the development server:
+App web que recomienda recetas según lo que tienes en tu nevera, lo que priorizas, y lo que te falta poco para completar.
+
+## Stack
+
+- **Framework:** Next.js 15 (App Router)
+- **Lenguaje:** TypeScript
+- **Estilos:** Tailwind CSS v4
+- **Componentes:** shadcn/ui
+- **Testing:** Vitest
+- **Base de datos:** Supabase Postgres (pendiente — actualmente usa datos mock)
+- **Deploy:** Vercel
+
+## Cómo correrlo
 
 ```bash
+# Instalar dependencias
+npm install
+
+# Iniciar servidor de desarrollo
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# Correr tests
+npm test
+
+# Build de producción
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+El servidor corre en `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Estructura de carpetas
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+├── app/                         # Pantallas (Next.js App Router)
+│   ├── page.tsx                 # Home
+│   ├── ingredientes/page.tsx    # Selector "Solo tengo…"
+│   ├── resultados/page.tsx      # Resultados con tarjetas
+│   ├── receta/[slug]/page.tsx   # Detalle de receta
+│   └── compra-minima/page.tsx   # Lista de compra mínima
+├── components/
+│   └── recipe/RecipeCard.tsx    # Tarjeta de receta reutilizable
+├── lib/
+│   ├── data/                    # Datos mock (seed)
+│   │   ├── seed-ingredients.ts  # 27 ingredientes (20 + 7 pantry)
+│   │   └── seed-recipes.ts      # 15 recetas colombianas
+│   ├── engines/                 # Lógica de negocio
+│   │   ├── matching.ts          # Motor de matching y scoring
+│   │   ├── cost.ts              # Cálculo de costos
+│   │   └── nutrition.ts         # Cálculo nutricional
+│   └── utils/                   # Utilidades
+│       ├── constants.ts         # Labels, colores, pesos
+│       ├── format.ts            # Formateo de COP, calorías, etc
+│       └── units.ts             # Conversión de unidades
+└── types/                       # Tipos TypeScript
+    ├── ingredient.ts
+    ├── recipe.ts
+    └── matching.ts
+```
 
-## Learn More
+## Pantallas
 
-To learn more about Next.js, take a look at the following resources:
+1. **Home** — Selección de tipo de comida (desayuno/almuerzo/cena/snack) y prioridades (rápido/barato/saludable/llenador)
+2. **Solo tengo…** — Selector de ingredientes con búsqueda y categorías
+3. **Resultados** — Tarjetas agrupadas: "La puedes hacer ya", "Te falta poco", "Más rápidas", "Más baratas"
+4. **Detalle de receta** — Nutrición, ingredientes, pasos, desglose de costo
+5. **Compra mínima** — Lista de ingredientes faltantes que desbloquean más recetas
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Motor de matching
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Los ingredientes base (sal, aceite, azúcar, pimienta, mantequilla, margarina, agua) **no bloquean recetas** ni cuentan como faltantes
+- "La puedes hacer ya" = todos los ingredientes principales presentes
+- "Te falta poco" = faltan 1 o 2 ingredientes principales
+- Score: `ingredientMatch*0.45 + priorityMatch*0.20 + cost*0.15 + time*0.10 + nutrition*0.10`
 
-## Deploy on Vercel
+## Comandos
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Comando | Descripción |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` | Build de producción |
+| `npm test` | Correr tests |
+| `npm run lint` | Linting |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Documentación
+
+- [Decisiones técnicas](docs/decisions.md)
+- [Changelog](CHANGELOG.md)
