@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "d1:refresh-catalog": "python3 scripts/refresh_d1_store_catalog.py",
     "test": "vitest run",
     "test:watch": "vitest"
   },

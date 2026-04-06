@@ -1,13 +1,30 @@
 'use client'
 
-import { useMemo, Suspense } from 'react'
-import { useRouter, useSearchParams, useParams } from 'next/navigation'
+import { Suspense, useMemo } from 'react'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { getRecipeBySlug } from '@/lib/data/seed-recipes'
-import { getIngredientMap, getIngredientById } from '@/lib/data/seed-ingredients'
+import { getIngredientById, getIngredientMap } from '@/lib/data/seed-ingredients'
 import { calculateRecipeCost } from '@/lib/engines/cost'
 import { calculateNutrition } from '@/lib/engines/nutrition'
 import { formatCOP, formatKcal, formatTime } from '@/lib/utils/format'
-import { PRIORITY_LABELS, PRIORITY_EMOJI, MEAL_TYPE_LABELS, MEAL_TYPE_EMOJI } from '@/lib/utils/constants'
+import {
+  MEAL_TYPE_EMOJI,
+  MEAL_TYPE_LABELS,
+  PRIORITY_EMOJI,
+  PRIORITY_LABELS,
+} from '@/lib/utils/constants'
+import type { IngredientCategory } from '@/types/ingredient'
+
+const INGREDIENT_CATEGORY_EMOJI: Record<IngredientCategory, string> = {
+  'proteína': '🍗',
+  'grano': '🍝',
+  'fruta': '🍎',
+  'lácteo': '🧀',
+  'vegetal': '🥬',
+  'condimento': '🧂',
+  'bebida': '☕',
+  'otro': '🥣',
+}
 
 function RecetaDetailContent() {
   const router = useRouter()
@@ -23,160 +40,206 @@ function RecetaDetailContent() {
 
   if (!recipe) {
     return (
-      <main className="min-h-screen flex items-center justify-center p-5">
-        <div className="text-center">
-          <div className="text-6xl mb-4">🤷</div>
-          <h1 className="text-2xl font-bold mb-2">Receta no encontrada</h1>
-          <button onClick={() => router.back()} className="btn-primary mt-4">Volver</button>
-        </div>
+      <main className="app-page pb-nav">
+        <section className="app-gutter empty-state" style={{ marginTop: '1rem' }}>
+          <div className="empty-state__icon" aria-hidden="true">🤷</div>
+          <h1 className="text-[1.5rem] font-black">Receta no encontrada</h1>
+          <p className="mt-3 text-sm leading-6" style={{ color: 'var(--text-secondary)' }}>
+            Esta receta ya no está disponible o el enlace se rompió en el camino.
+          </p>
+          <button type="button" onClick={() => router.back()} className="btn-primary mt-6 px-6 py-4">
+            Volver
+          </button>
+        </section>
       </main>
     )
   }
 
   const cost = calculateRecipeCost(recipe, ingredientMap)
   const nutrition = calculateNutrition(recipe, ingredientMap)
+  const detailQuery = searchParams.toString()
 
-  const ingredientGroups = recipe.ingredients.map((ri) => {
-    const ingredient = getIngredientById(ri.ingredientId)
+  const ingredientGroups = recipe.ingredients.map((item) => {
+    const ingredient = getIngredientById(item.ingredientId)
     const isPantry = ingredient?.isPantryBase ?? false
-    const isAvailable = isPantry || selectedSet.has(ri.ingredientId)
-    return { ...ri, ingredient, isPantry, isAvailable }
+    const isAvailable = isPantry || selectedSet.has(item.ingredientId)
+    return { ...item, ingredient, isPantry, isAvailable }
   })
 
-  const missingCount = ingredientGroups.filter((g) => !g.isAvailable && !g.isPantry && !g.isOptional).length
+  const missingCount = ingredientGroups.filter(
+    (group) => !group.isAvailable && !group.isPantry && !group.isOptional
+  ).length
+
+  const handlePrimaryAction = () => {
+    if (missingCount > 0) {
+      router.push(detailQuery ? `/compra-minima?${detailQuery}` : '/ingredientes')
+      return
+    }
+
+    document.getElementById('recipe-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   return (
-    <main className="min-h-screen bg-gray-100">
-      {/* Hero Image */}
-      <div className="relative w-full h-[45vh]">
+    <main className="detail-page">
+      <div className="detail-hero">
         <img
           src={recipe.imageUrl}
           alt={recipe.title}
-          className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-black/10" />
-        
-        {/* Top Floating Nav */}
-        <div className="absolute top-0 left-0 right-0 p-5 pt-[env(safe-area-inset-top)] flex justify-between items-center z-10">
+
+        <div className="detail-toolbar">
           <button
+            type="button"
             onClick={() => router.back()}
-            className="w-10 h-10 rounded-full bg-white/60 backdrop-blur-md flex items-center justify-center shadow-sm text-gray-800"
+            className="detail-toolbar__button"
             aria-label="Volver"
           >
             ←
           </button>
-          <button
-            className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-lg text-red-500"
-            aria-label="Guardar"
-          >
+
+          <button type="button" className="detail-toolbar__button detail-toolbar__button--favorite" aria-label="Guardar">
             ♥
           </button>
         </div>
       </div>
 
-      {/* Slide-up Sheet Content */}
-      <div className="detail-sheet shadow-sheet mx-auto max-w-[430px]">
-        {/* Soft handle indicator */}
-        <div className="sheet-handle" />
-
-        <div className="animate-fade-in">
-          {/* Tags */}
-          <div className="flex items-center gap-2 mb-3">
-            <span className="stat-pill border bg-amber-50 text-amber-600 border-amber-200">
-              {MEAL_TYPE_EMOJI[recipe.mealType]} {MEAL_TYPE_LABELS[recipe.mealType]}
+      <section className="detail-panel">
+        <div className="detail-pill-row detail-pill-row--hero">
+          <span className="filter-pill filter-pill--accent">
+            {MEAL_TYPE_EMOJI[recipe.mealType]} {MEAL_TYPE_LABELS[recipe.mealType]}
+          </span>
+          <span className="filter-pill">🍽 {recipe.servings} porción{recipe.servings > 1 ? 'es' : ''}</span>
+          <span className="filter-pill">{recipe.difficulty}</span>
+          {recipe.priorityTags.slice(0, 2).map((tag) => (
+            <span key={tag} className="filter-pill">
+              {PRIORITY_EMOJI[tag]} {PRIORITY_LABELS[tag]}
             </span>
-            <span className="stat-pill border bg-gray-50 text-gray-500 border-gray-200 capitalize">
-              {recipe.difficulty}
-            </span>
-            {recipe.priorityTags.map(tag => (
-              <span key={tag} className="stat-pill border bg-orange-50 text-orange-600 border-orange-200">
-                {PRIORITY_EMOJI[tag]} {PRIORITY_LABELS[tag]}
-              </span>
-            ))}
-          </div>
+          ))}
+        </div>
 
-          <h1 className="text-3xl font-extrabold tracking-tight mb-2 leading-tight">
+        <header className="detail-summary-header">
+          <h1 className="detail-summary-title">
             {recipe.title}
           </h1>
+        </header>
 
-          <p className="text-sm text-gray-500 mb-6 leading-relaxed">
-            Una deliciosa selección para preparar tus platillos favoritos. {missingCount > 0 
-              ? `Te falta${missingCount > 1 ? 'n' : ''} ${missingCount} ingrediente${missingCount > 1 ? 's' : ''}.` 
-              : 'Tienes todos los ingredientes en casa.'}
-          </p>
-
-          {/* Key Stats Row */}
-          <div className="flex items-center justify-between mb-8 px-4 py-2 border-y border-gray-100">
-            <div className="flex flex-col items-center">
-              <span className="text-2xl text-rose-500 mb-1">⏱️</span>
-              <span className="text-xs font-semibold">{formatTime(recipe.prepTimeMinutes)}</span>
+        <section className="detail-hero-stats">
+          <div className="detail-stat-grid detail-stat-grid--hero">
+            <div className="detail-stat">
+              <span className="detail-stat__icon" aria-hidden="true">⏱</span>
+              <span className="detail-stat__eyebrow">Tiempo</span>
+              <span className="detail-stat__value">{formatTime(recipe.prepTimeMinutes)}</span>
             </div>
-            <div className="flex flex-col items-center">
-              <span className="text-2xl text-amber-500 mb-1">💰</span>
-              <span className="text-xs font-semibold">{formatCOP(cost.costPerServingCOP)}</span>
+            <div className="detail-stat">
+              <span className="detail-stat__icon" aria-hidden="true">💸</span>
+              <span className="detail-stat__eyebrow">Costo</span>
+              <span className="detail-stat__value">{formatCOP(cost.costPerServingCOP)}</span>
             </div>
-            <div className="flex flex-col items-center">
-              <span className="text-2xl text-orange-500 mb-1">🔥</span>
-              <span className="text-xs font-semibold">{formatKcal(nutrition.kcalPerServing)}</span>
+            <div className="detail-stat">
+              <span className="detail-stat__icon" aria-hidden="true">🔥</span>
+              <span className="detail-stat__eyebrow">Calorías</span>
+              <span className="detail-stat__value">{formatKcal(nutrition.kcalPerServing)}</span>
             </div>
           </div>
+        </section>
 
-          {/* Horizontal Ingredients */}
-          <div className="mb-8">
-            <h2 className="text-lg font-bold mb-4">Ingredientes</h2>
-            <div className="flex overflow-x-auto gap-4 pb-2 snap-x -mx-5 px-5" style={{ scrollbarWidth: 'none' }}>
-              {ingredientGroups.map((g) => (
-                <div key={g.ingredientId} className="flex flex-col items-center min-w-[70px] snap-start">
-                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-2 flex-shrink-0 
-                    ${g.isAvailable ? 'bg-orange-50 border border-orange-100' : 'bg-gray-100 border border-gray-200 opacity-60 relative'}`}>
-                    <span className="text-2xl">{g.ingredient?.category === 'proteína' ? '🥩' : g.ingredient?.category === 'vegetal' ? '🥬' : g.ingredient?.category === 'fruta' ? '🍎' : '🍽️'}</span>
-                    {!g.isAvailable && !g.isPantry && (
-                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] font-bold border-2 border-white">
-                        +
-                      </span>
-                    )}
-                  </div>
-                  <span className={`text-[11px] text-center font-medium leading-tight ${!g.isAvailable && !g.isPantry ? 'text-gray-400' : 'text-gray-800'}`}>
-                    {g.ingredient?.name || g.ingredientId}
+        <section className="detail-content-section" id="recipe-content">
+          <div className="detail-divider-title">
+            <h2 className="detail-section-title">Nutrición</h2>
+            <div className="detail-divider-title__line" />
+          </div>
+
+          <div className="nutrition-grid">
+            <div className="nutrition-card">
+              <span className="nutrition-card__icon" aria-hidden="true">🍗</span>
+              <span className="nutrition-card__label">Proteína</span>
+              <span className="nutrition-card__value">{Math.round(nutrition.proteinPerServing)}g</span>
+            </div>
+            <div className="nutrition-card">
+              <span className="nutrition-card__icon" aria-hidden="true">🥩</span>
+              <span className="nutrition-card__label">Grasa</span>
+              <span className="nutrition-card__value">{Math.round(nutrition.fatPerServing)}g</span>
+            </div>
+            <div className="nutrition-card">
+              <span className="nutrition-card__icon" aria-hidden="true">🧅</span>
+              <span className="nutrition-card__label">Carbo</span>
+              <span className="nutrition-card__value">{Math.round(nutrition.carbsPerServing)}g</span>
+            </div>
+            <div className="nutrition-card">
+              <span className="nutrition-card__icon" aria-hidden="true">🔥</span>
+              <span className="nutrition-card__label">Calorías</span>
+              <span className="nutrition-card__value">{Math.round(nutrition.kcalPerServing)}</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="detail-content-section">
+          <div className="detail-divider-title">
+            <h2 className="detail-section-title">Ingredientes</h2>
+            <div className="detail-divider-title__line" />
+          </div>
+
+          <div className="ingredient-card-strip">
+            {ingredientGroups.map((group) => {
+              const label = group.ingredient?.name ?? group.ingredientId
+
+              return (
+                <article
+                  key={group.ingredientId}
+                  className={`ingredient-tile ${group.isAvailable ? 'available' : 'missing'}`}
+                >
+                  <span className="ingredient-tile__icon" aria-hidden="true">
+                    {group.ingredient ? INGREDIENT_CATEGORY_EMOJI[group.ingredient.category] : '🥣'}
                   </span>
-                  <span className="text-[10px] text-gray-500 mt-0.5">
-                    {g.quantity} {g.unit}
+                  <span className="ingredient-tile__title">{label}</span>
+                  <span className="ingredient-tile__meta">
+                    {group.quantity} {group.unit}
                   </span>
-                </div>
-              ))}
-            </div>
+                  <span className="ingredient-tile__state" aria-hidden="true">
+                    {group.isAvailable ? '✓' : '+'}
+                  </span>
+                </article>
+              )
+            })}
+          </div>
+        </section>
+
+        <section className="detail-content-section" id="recipe-steps">
+          <div className="detail-divider-title">
+            <h2 className="detail-section-title">Instrucciones</h2>
+            <div className="detail-divider-title__line" />
           </div>
 
-          {/* Instructions */}
-          <div className="mb-8">
-            <h2 className="text-lg font-bold mb-4">Instrucciones</h2>
-            <div className="flex flex-col gap-4">
-              {recipe.instructionsMd.split('\n').filter(Boolean).map((step, i) => (
-                <div key={i} className="flex gap-4">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center font-bold text-sm">
-                    {i + 1}
-                  </div>
-                  <p className="text-[14px] text-gray-600 leading-relaxed pt-1.5">
-                    {step.replace(/^\d+\.\s*/, '')}
-                  </p>
+          <div className="instruction-list">
+            {recipe.instructionsMd.split('\n').filter(Boolean).map((step, index) => (
+              <div key={index} className="instruction-step">
+                <div className="instruction-step__number">{index + 1}</div>
+                <div className="instruction-step__content">
+                  <p className="instruction-step__title">Paso {index + 1}</p>
+                  <p className="instruction-step__copy">{step.replace(/^\d+\.\s*/, '')}</p>
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
+        </section>
 
-          {/* Fixed Start Cooking Button (Floating within sheet context) */}
-          <button className="btn-primary w-full py-4 text-base shadow-lg shadow-orange-500/30 sticky bottom-4 z-20">
-            {missingCount > 0 ? 'Añadir al carrito 🛒' : 'Empezar a cocinar 👨‍🍳'}
+        <div className="sticky bottom-4 mt-8 detail-sticky-cta">
+          <button
+            type="button"
+            onClick={handlePrimaryAction}
+            className="btn-primary w-full py-4 text-base"
+          >
+            {missingCount > 0 ? 'Añadir al carrito' : 'Empezar a cocinar'}
           </button>
         </div>
-      </div>
+      </section>
     </main>
   )
 }
 
 export default function RecetaDetailPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-gray-50"><div className="text-xl">🍳 Preparando...</div></div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-gray-50"><div className="text-xl">🍳 Preparando receta...</div></div>}>
       <RecetaDetailContent />
     </Suspense>
   )

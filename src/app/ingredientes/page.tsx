@@ -1,171 +1,319 @@
 'use client'
 
-import { useState, useMemo, Suspense } from 'react'
+import { Suspense, useDeferredValue, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { AppBadge } from '@/components/layout/AppBadge'
 import { getSelectableIngredients } from '@/lib/data/seed-ingredients'
-import type { IngredientCategory } from '@/types/ingredient'
+import { getPublishedRecipes } from '@/lib/data/seed-recipes'
+import { matchRecipes } from '@/lib/engines/matching'
+import { searchIngredientCandidates } from '@/lib/ingredients/free-text'
+import { RecipeCard } from '@/components/recipe/RecipeCard'
+import type { MatchInput } from '@/types/matching'
+import type { PriorityTag } from '@/types/recipe'
 
-const CATEGORY_LABELS: Record<IngredientCategory, string> = {
-  'proteína': '🥩 Proteínas',
-  'grano': '🌾 Granos',
-  'fruta': '🍎 Frutas',
-  'lácteo': '🥛 Lácteos',
-  'vegetal': '🥬 Vegetales',
-  'condimento': '🧂 Condimentos',
-  'bebida': '☕ Bebidas',
-  'otro': '📦 Otros',
-}
-
-const CATEGORY_ORDER: IngredientCategory[] = [
-  'proteína', 'grano', 'lácteo', 'fruta', 'vegetal', 'bebida', 'otro'
-]
+const ASSUMED_PANTRY_COPY = 'Asumimos sal, azucar, aceite, pimienta, margarina y agua como basicos.'
 
 function IngredientesContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const meal = searchParams.get('meal') || ''
   const priorities = searchParams.get('priorities') || ''
+  const priorityTags = useMemo(
+    () => priorities.split(',').filter(Boolean) as PriorityTag[],
+    [priorities]
+  )
 
   const allIngredients = useMemo(() => getSelectableIngredients(), [])
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [search, setSearch] = useState('')
+  const publishedRecipes = useMemo(() => getPublishedRecipes(), [])
+  const ingredientMap = useMemo(
+    () => new Map(allIngredients.map((ingredient) => [ingredient.id, ingredient])),
+    [allIngredients]
+  )
 
-  const filtered = useMemo(() => {
-    if (!search.trim()) return allIngredients
-    const q = search.toLowerCase()
-    return allIngredients.filter((i) => i.name.toLowerCase().includes(q))
-  }, [allIngredients, search])
+  const [manualSearch, setManualSearch] = useState('')
+  const [manualSelectedIds, setManualSelectedIds] = useState<Set<string>>(new Set())
+  const deferredManualSearch = useDeferredValue(manualSearch)
 
-  const grouped = useMemo(() => {
-    const groups = new Map<IngredientCategory, typeof filtered>()
-    for (const cat of CATEGORY_ORDER) {
-      const items = filtered.filter((i) => i.category === cat)
-      if (items.length > 0) groups.set(cat, items)
+  const effectiveSelectedIds = useMemo(
+    () => Array.from(manualSelectedIds),
+    [manualSelectedIds]
+  )
+
+  const selectedIngredients = useMemo(
+    () => effectiveSelectedIds
+      .map((id) => ingredientMap.get(id))
+      .filter((ingredient): ingredient is NonNullable<typeof ingredient> => Boolean(ingredient)),
+    [effectiveSelectedIds, ingredientMap]
+  )
+
+  const manualCandidates = useMemo(
+    () => searchIngredientCandidates(deferredManualSearch, allIngredients, effectiveSelectedIds).slice(0, 6),
+    [allIngredients, deferredManualSearch, effectiveSelectedIds]
+  )
+
+  const liveResults = useMemo(() => {
+    const input: MatchInput = {
+      selectedIngredientIds: effectiveSelectedIds,
+      mealType: meal || undefined,
+      priorities: priorityTags,
     }
-    return groups
-  }, [filtered])
 
-  const toggle = (id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+    return matchRecipes(input, publishedRecipes, ingredientMap)
+  }, [effectiveSelectedIds, ingredientMap, meal, priorityTags, publishedRecipes])
+
+  const liveReadyPreview = useMemo(
+    () => liveResults.ready.slice(0, 2),
+    [liveResults.ready]
+  )
+
+  const liveAlmostPreview = useMemo(
+    () => liveResults.almost.slice(0, 2),
+    [liveResults.almost]
+  )
+
+  const previewParamsString = useMemo(() => {
+    const params = new URLSearchParams()
+    if (meal) params.set('meal', meal)
+    if (priorities) params.set('priorities', priorities)
+    if (effectiveSelectedIds.length > 0) params.set('ingredients', effectiveSelectedIds.join(','))
+    return params.toString()
+  }, [effectiveSelectedIds, meal, priorities])
+
+  const handleRemoveIngredient = (id: string) => {
+    setManualSelectedIds((current) => {
+      if (!current.has(id)) return current
+      const next = new Set(current)
+      next.delete(id)
       return next
     })
+  }
+
+  const handleAddManualIngredient = (id: string) => {
+    setManualSelectedIds((current) => {
+      if (current.has(id)) return current
+      const next = new Set(current)
+      next.add(id)
+      return next
+    })
+
+    setManualSearch('')
+  }
+
+  const handleClear = () => {
+    setManualSearch('')
+    setManualSelectedIds(new Set())
   }
 
   const handleShowRecipes = () => {
     const params = new URLSearchParams()
     if (meal) params.set('meal', meal)
     if (priorities) params.set('priorities', priorities)
-    params.set('ingredients', Array.from(selected).join(','))
+    params.set('ingredients', effectiveSelectedIds.join(','))
     router.push(`/resultados?${params.toString()}`)
   }
 
+  const hasManualSearch = manualSearch.trim().length > 0
+  const hasSelectedIngredients = selectedIngredients.length > 0
+  const hasAnyInput = manualSearch.trim().length > 0 || manualSelectedIds.size > 0
+  const ctaCopy = hasSelectedIngredients
+    ? `Tomaremos ${selectedIngredients.length} ingrediente${selectedIngredients.length > 1 ? 's' : ''} principales y completaremos el resto con tus filtros actuales.`
+    : 'Busca y agrega lo que tienes para calcular recetas reales.'
+
   return (
-    <main className="min-h-screen px-5 pt-10 pb-nav">
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <button
-          onClick={() => router.back()}
-          className="btn-icon"
-          id="btn-back"
-          aria-label="Volver"
-        >
-          ←
-        </button>
-        <div>
-          <h1 className="text-[1.375rem] font-bold">Tu nevera</h1>
-          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Marca lo que tienes en casa
-          </p>
-        </div>
-      </div>
+    <main className="app-page pb-nav">
+      <div className="app-stack">
+        <header className="app-gutter topbar animate-fade-in">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="icon-button icon-button--back"
+              id="btn-back"
+              aria-label="Volver"
+            >
+              ←
+            </button>
+            <div className="topbar-meta">
+              <p className="page-kicker">Paso 2</p>
+              <h1 className="screen-title">Tu nevera</h1>
+            </div>
+          </div>
 
-      {/* Search */}
-      <div className="relative mb-6">
-        <span className="absolute left-4 top-1/2 -translate-y-[45%] text-[1.1rem]">🔍</span>
-        <input
-          id="search-ingredients"
-          type="text"
-          placeholder="Buscar un ingrediente..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="search-input"
-        />
-      </div>
+          <AppBadge compact />
+        </header>
 
-      {/* Selected count info */}
-      <div className="mb-4 flex items-center justify-between">
-        <span className="text-sm font-semibold" style={{ color: selected.size > 0 ? 'var(--accent-primary)' : 'var(--text-muted)' }}>
-          {selected.size} seleccionado{selected.size !== 1 ? 's' : ''}
-        </span>
-        {selected.size > 0 && (
-          <button
-            onClick={() => setSelected(new Set())}
-            className="text-xs font-semibold underline"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            Limpiar todo
-          </button>
-        )}
-      </div>
+        <section className="app-gutter inventory-flow animate-fade-in animate-fade-in-delay-1">
+          <div className="inventory-search-hero">
+            <label className="search-box inventory-manual-search inventory-manual-search--hero" htmlFor="search-manual-ingredients">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="search-box__icon"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                id="search-manual-ingredients"
+                type="text"
+                placeholder="Busca y agrega lo que tienes"
+                value={manualSearch}
+                onChange={(event) => setManualSearch(event.target.value)}
+                className="search-input"
+              />
+            </label>
 
-      {/* Ingredient Grid */}
-      <div className="space-y-7 pb-24">
-        {Array.from(grouped.entries()).map(([category, items]) => (
-          <section key={category}>
-            <h2 className="text-xs font-bold uppercase tracking-wider mb-2.5" style={{ color: 'var(--text-secondary)' }}>
-              {CATEGORY_LABELS[category]}
-            </h2>
-            <div className="grid grid-cols-2 gap-2.5">
-              {items.map((ingredient) => {
-                const isSelected = selected.has(ingredient.id)
-                return (
+            <p className="inventory-pantry-note">{ASSUMED_PANTRY_COPY}</p>
+
+            {hasManualSearch ? (
+              manualCandidates.length > 0 ? (
+                <div className="inventory-manual-results">
+                  {manualCandidates.map((ingredient) => (
+                    <button
+                      key={ingredient.id}
+                      type="button"
+                      onClick={() => handleAddManualIngredient(ingredient.id)}
+                      className="inventory-manual-option"
+                      id={`manual-${ingredient.slug}`}
+                    >
+                      <span className="inventory-manual-option__name">{ingredient.name}</span>
+                      <span className="inventory-manual-option__action">Agregar</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="inventory-manual-hint">
+                  No encontramos una coincidencia clara. Prueba con otra palabra mas simple.
+                </p>
+              )
+            ) : null}
+          </div>
+
+          {hasAnyInput ? (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleClear}
+                className="btn-subtle"
+              >
+                Limpiar
+              </button>
+            </div>
+          ) : null}
+
+          <div className="inventory-block">
+            <div className="section-header inventory-block__header">
+              <div>
+                <span className="section-label">Tu lista</span>
+                <h2 className="section-title mt-1">Lo que vas sumando</h2>
+              </div>
+            </div>
+
+            {hasSelectedIngredients ? (
+              <div className="inventory-chip-list">
+                {selectedIngredients.map((ingredient) => (
                   <button
                     key={ingredient.id}
-                    id={`ingredient-${ingredient.slug}`}
-                    onClick={() => toggle(ingredient.id)}
-                    className={`ingredient-card ${isSelected ? 'selected' : ''}`}
+                    type="button"
+                    className="inventory-chip"
+                    onClick={() => handleRemoveIngredient(ingredient.id)}
+                    id={`selected-${ingredient.slug}`}
                   >
-                    <div
-                      className="w-5 h-5 rounded-[6px] flex items-center justify-center text-[10px] font-extrabold transition-all duration-200"
-                      style={{
-                        background: isSelected ? 'var(--accent-primary)' : 'transparent',
-                        border: isSelected ? 'none' : '1.5px solid var(--border-medium)',
-                        color: isSelected ? '#fff' : 'transparent',
-                      }}
-                    >
-                      {isSelected ? '✓' : ''}
-                    </div>
-                    <span className="text-[0.8125rem] font-semibold transition-colors duration-200"
-                      style={{ color: isSelected ? 'var(--accent-primary)' : 'var(--text-primary)' }}>
-                      {ingredient.name}
-                    </span>
+                    <span>{ingredient.name}</span>
+                    <span className="inventory-chip__remove" aria-hidden="true">×</span>
                   </button>
-                )
-              })}
-            </div>
-          </section>
-        ))}
-      </div>
+                ))}
+              </div>
+            ) : (
+              <div className="inventory-empty-state">
+                <p className="inventory-empty-state__title">Empieza buscando arriba</p>
+              </div>
+            )}
+          </div>
 
-      {/* Floating CTA */}
-      <div className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] left-0 right-0 p-5 pointer-events-none"
-        style={{
-          background: 'linear-gradient(0deg, var(--bg-primary) 20%, transparent)',
-        }}>
-        <div className="max-w-[390px] mx-auto pointer-events-auto flex justify-center">
-          <button
-            id="btn-show-recipes"
-            onClick={handleShowRecipes}
-            disabled={selected.size === 0}
-            className="btn-primary w-[85%] py-3.5 text-sm"
-          >
-            {selected.size === 0
-              ? 'Elige ingredientes'
-              : `Descubrir recetas (${selected.size})`}
-          </button>
+          {hasSelectedIngredients ? (
+            <div className="inventory-block">
+              <div className="section-header inventory-block__header inventory-block__header--split">
+                <div>
+                  <span className="section-label">En tiempo real</span>
+                  <h2 className="section-title mt-1">Recetas que van apareciendo</h2>
+                </div>
+                <div className="inventory-preview-counts" aria-label="Resumen de recetas">
+                  <span className="filter-pill filter-pill--accent">{liveResults.ready.length} listas</span>
+                  <span className="filter-pill">{liveResults.almost.length} casi listas</span>
+                </div>
+              </div>
+
+              {liveResults.ready.length === 0 && liveResults.almost.length === 0 ? (
+                <div className="inventory-empty-state">
+                  <p className="inventory-empty-state__title">Todavia no vemos una receta cercana</p>
+                  <p className="inventory-empty-state__copy">
+                    Sigue agregando ingredientes y aqui te iremos mostrando opciones en vivo.
+                  </p>
+                </div>
+              ) : (
+                <div className="inventory-preview-stack">
+                  {liveReadyPreview.length > 0 ? (
+                    <div className="inventory-preview-group">
+                      <div className="inventory-preview-group__head">
+                        <h3>Listas ahora</h3>
+                        <span>{liveResults.ready.length}</span>
+                      </div>
+                      <div className="recipe-grid recipe-grid--browse">
+                        {liveReadyPreview.map((matched) => (
+                          <RecipeCard
+                            key={matched.recipe.id}
+                            matched={matched}
+                            searchParams={previewParamsString}
+                            variant="browse"
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {liveAlmostPreview.length > 0 ? (
+                    <div className="inventory-preview-group">
+                      <div className="inventory-preview-group__head">
+                        <h3>Te falta poco</h3>
+                        <span>{liveResults.almost.length}</span>
+                      </div>
+                      <div className="recipe-grid recipe-grid--browse">
+                        {liveAlmostPreview.map((matched) => (
+                          <RecipeCard
+                            key={matched.recipe.id}
+                            matched={matched}
+                            searchParams={previewParamsString}
+                            variant="browse"
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </section>
+
+        <div className="app-gutter mt-auto animate-fade-in animate-fade-in-delay-3">
+          <div className="cta-dock">
+            <p className="cta-note">{ctaCopy}</p>
+            <button
+              id="btn-show-recipes"
+              type="button"
+              onClick={handleShowRecipes}
+              disabled={!hasSelectedIngredients}
+              className="btn-primary w-full py-4"
+            >
+              {!hasSelectedIngredients ? 'Escribe algo primero' : `Descubrir recetas (${selectedIngredients.length})`}
+            </button>
+          </div>
         </div>
       </div>
     </main>
@@ -174,7 +322,7 @@ function IngredientesContent() {
 
 export default function IngredientesPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="text-xl">🍳 Cargando...</div></div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="text-xl">🥕 Cargando nevera...</div></div>}>
       <IngredientesContent />
     </Suspense>
   )

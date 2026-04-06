@@ -14,6 +14,7 @@ export interface Ingredient {
   id: string
   name: string
   slug: string
+  aliases: string[]
   category: IngredientCategory
   isPantryBase: boolean
   defaultUnit: IngredientUnit
