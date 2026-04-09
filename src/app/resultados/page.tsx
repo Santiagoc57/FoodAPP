@@ -9,6 +9,7 @@ import { calculateRecipeCost } from '@/lib/engines/cost'
 import { calculateNutrition } from '@/lib/engines/nutrition'
 import { getPublishedRecipes } from '@/lib/data/seed-recipes'
 import { getIngredientMap } from '@/lib/data/seed-ingredients'
+import { dedupeRecipeFamilyEntries } from '@/lib/recipes/editorial'
 import { RecipeCard } from '@/components/recipe/RecipeCard'
 import { MEAL_TYPE_LABELS, PRIORITY_LABELS } from '@/lib/utils/constants'
 import type { MealType, PriorityTag } from '@/types/recipe'
@@ -84,7 +85,7 @@ function ResultadosContent() {
       ))
       : scopedRecipes
 
-    return orderedRecipes.map((item) => ({
+    return dedupeRecipeFamilyEntries(orderedRecipes).map((item) => ({
       recipe: item.recipe,
       category: 'ready' as const,
       score: item.priorityHits,
@@ -126,8 +127,9 @@ function ResultadosContent() {
       ))
 
       counts.popular = filteredBrowseRecipes.length
-      filteredBrowseRecipes.forEach((recipe) => {
-        counts[recipe.mealType] += 1
+
+      ;(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).forEach((mealType) => {
+        counts[mealType] = filteredBrowseRecipes.filter((recipe) => recipe.mealType === mealType).length
       })
 
       return counts
@@ -273,8 +275,7 @@ function ResultadosContent() {
           <section className="app-gutter animate-fade-in animate-fade-in-delay-2">
             <div className="section-header results-section-header">
               <div>
-                <span className="section-label">Para explorar</span>
-                <h2 className="section-title mt-1">{browseTitle}</h2>
+                <h2 className="section-title results-section-title--browse">{browseTitle}</h2>
               </div>
             </div>
 

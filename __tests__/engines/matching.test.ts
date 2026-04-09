@@ -63,7 +63,7 @@ describe('matchRecipes', () => {
     const result = matchRecipes(input, SEED_RECIPES, ingredientMap)
     const readySlugs = result.ready.map((m) => m.recipe.slug)
 
-    expect(readySlugs).toContain('cafe-con-pan')
+    expect(readySlugs.some((slug) => slug.startsWith('cafe-con-pan'))).toBe(true)
   })
 
   it('filtra por tipo de comida', () => {

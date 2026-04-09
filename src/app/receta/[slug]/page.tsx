@@ -7,23 +7,21 @@ import { getIngredientById, getIngredientMap } from '@/lib/data/seed-ingredients
 import { calculateRecipeCost } from '@/lib/engines/cost'
 import { calculateNutrition } from '@/lib/engines/nutrition'
 import { formatCOP, formatKcal, formatTime } from '@/lib/utils/format'
-import {
-  MEAL_TYPE_EMOJI,
-  MEAL_TYPE_LABELS,
-  PRIORITY_EMOJI,
-  PRIORITY_LABELS,
-} from '@/lib/utils/constants'
-import type { IngredientCategory } from '@/types/ingredient'
 
-const INGREDIENT_CATEGORY_EMOJI: Record<IngredientCategory, string> = {
-  'proteína': '🍗',
-  'grano': '🍝',
-  'fruta': '🍎',
-  'lácteo': '🧀',
-  'vegetal': '🥬',
-  'condimento': '🧂',
-  'bebida': '☕',
-  'otro': '🥣',
+function formatUpgradeFragment(value: string): string {
+  return value
+    .trim()
+    .replace(/\.$/, '')
+    .replace(/^Si quieres [^,]+,\s*/i, '')
+    .replace(/^./, (match) => match.toLowerCase())
+}
+
+function formatUpgradeSummary(tips: Array<{ tip: string }>): string {
+  const fragments = tips.map((tip) => formatUpgradeFragment(tip.tip))
+
+  if (fragments.length === 0) return ''
+  const summary = fragments.join('; ')
+  return `${summary.replace(/^./u, (match) => match.toLocaleUpperCase('es-CO'))}.`
 }
 
 function RecetaDetailContent() {
@@ -66,17 +64,22 @@ function RecetaDetailContent() {
     return { ...item, ingredient, isPantry, isAvailable }
   })
 
-  const missingCount = ingredientGroups.filter(
-    (group) => !group.isAvailable && !group.isPantry && !group.isOptional
-  ).length
+  const visibleIngredientGroups = ingredientGroups.filter((group) => !group.isPantry)
+  const requiredVisibleIngredientGroups = visibleIngredientGroups.filter((group) => !group.isOptional)
+  const missingVisibleIngredientIds = requiredVisibleIngredientGroups
+    .filter((group) => !group.isAvailable)
+    .map((group) => group.ingredientId)
+  const shoppingIngredientIds = missingVisibleIngredientIds.length > 0
+    ? missingVisibleIngredientIds
+    : requiredVisibleIngredientGroups.map((group) => group.ingredientId)
 
-  const handlePrimaryAction = () => {
-    if (missingCount > 0) {
-      router.push(detailQuery ? `/compra-minima?${detailQuery}` : '/ingredientes')
-      return
-    }
+  const handleAddIngredientsToList = () => {
+    if (shoppingIngredientIds.length === 0) return
 
-    document.getElementById('recipe-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const params = new URLSearchParams(detailQuery)
+    params.set('shopping', Array.from(new Set(shoppingIngredientIds)).join(','))
+
+    router.push(`/compra-minima?${params.toString()}`)
   }
 
   return (
@@ -94,29 +97,32 @@ function RecetaDetailContent() {
             className="detail-toolbar__button"
             aria-label="Volver"
           >
-            ←
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
           </button>
 
           <button type="button" className="detail-toolbar__button detail-toolbar__button--favorite" aria-label="Guardar">
-            ♥
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M12 20.35l-1.2-1.08C6.54 15.42 3.75 12.9 3.75 9.82 3.75 7.3 5.72 5.35 8.22 5.35c1.41 0 2.76.66 3.63 1.7.87-1.04 2.22-1.7 3.63-1.7 2.5 0 4.47 1.95 4.47 4.47 0 3.08-2.79 5.6-7.05 9.45L12 20.35z" />
+            </svg>
           </button>
         </div>
       </div>
 
       <section className="detail-panel">
-        <div className="detail-pill-row detail-pill-row--hero">
-          <span className="filter-pill filter-pill--accent">
-            {MEAL_TYPE_EMOJI[recipe.mealType]} {MEAL_TYPE_LABELS[recipe.mealType]}
-          </span>
-          <span className="filter-pill">🍽 {recipe.servings} porción{recipe.servings > 1 ? 'es' : ''}</span>
-          <span className="filter-pill">{recipe.difficulty}</span>
-          {recipe.priorityTags.slice(0, 2).map((tag) => (
-            <span key={tag} className="filter-pill">
-              {PRIORITY_EMOJI[tag]} {PRIORITY_LABELS[tag]}
-            </span>
-          ))}
-        </div>
-
         <header className="detail-summary-header">
           <h1 className="detail-summary-title">
             {recipe.title}
@@ -151,22 +157,18 @@ function RecetaDetailContent() {
 
           <div className="nutrition-grid">
             <div className="nutrition-card">
-              <span className="nutrition-card__icon" aria-hidden="true">🍗</span>
               <span className="nutrition-card__label">Proteína</span>
               <span className="nutrition-card__value">{Math.round(nutrition.proteinPerServing)}g</span>
             </div>
             <div className="nutrition-card">
-              <span className="nutrition-card__icon" aria-hidden="true">🥩</span>
               <span className="nutrition-card__label">Grasa</span>
               <span className="nutrition-card__value">{Math.round(nutrition.fatPerServing)}g</span>
             </div>
             <div className="nutrition-card">
-              <span className="nutrition-card__icon" aria-hidden="true">🧅</span>
               <span className="nutrition-card__label">Carbo</span>
               <span className="nutrition-card__value">{Math.round(nutrition.carbsPerServing)}g</span>
             </div>
             <div className="nutrition-card">
-              <span className="nutrition-card__icon" aria-hidden="true">🔥</span>
               <span className="nutrition-card__label">Calorías</span>
               <span className="nutrition-card__value">{Math.round(nutrition.kcalPerServing)}</span>
             </div>
@@ -179,29 +181,24 @@ function RecetaDetailContent() {
             <div className="detail-divider-title__line" />
           </div>
 
-          <div className="ingredient-card-strip">
-            {ingredientGroups.map((group) => {
+          <ul className="ingredient-bullet-list">
+            {visibleIngredientGroups.map((group) => {
               const label = group.ingredient?.name ?? group.ingredientId
 
               return (
-                <article
+                <li
                   key={group.ingredientId}
-                  className={`ingredient-tile ${group.isAvailable ? 'available' : 'missing'}`}
+                  className="ingredient-bullet-list__item"
                 >
-                  <span className="ingredient-tile__icon" aria-hidden="true">
-                    {group.ingredient ? INGREDIENT_CATEGORY_EMOJI[group.ingredient.category] : '🥣'}
+                  <span className="ingredient-bullet-list__name">{label}</span>
+                  <span className="ingredient-bullet-list__meta">
+                    {' '}· {group.quantity} {group.unit}{group.isOptional ? ' opcional' : ''}
                   </span>
-                  <span className="ingredient-tile__title">{label}</span>
-                  <span className="ingredient-tile__meta">
-                    {group.quantity} {group.unit}
-                  </span>
-                  <span className="ingredient-tile__state" aria-hidden="true">
-                    {group.isAvailable ? '✓' : '+'}
-                  </span>
-                </article>
+                </li>
               )
             })}
-          </div>
+          </ul>
+
         </section>
 
         <section className="detail-content-section" id="recipe-steps">
@@ -215,7 +212,6 @@ function RecetaDetailContent() {
               <div key={index} className="instruction-step">
                 <div className="instruction-step__number">{index + 1}</div>
                 <div className="instruction-step__content">
-                  <p className="instruction-step__title">Paso {index + 1}</p>
                   <p className="instruction-step__copy">{step.replace(/^\d+\.\s*/, '')}</p>
                 </div>
               </div>
@@ -223,15 +219,27 @@ function RecetaDetailContent() {
           </div>
         </section>
 
-        <div className="sticky bottom-4 mt-8 detail-sticky-cta">
-          <button
-            type="button"
-            onClick={handlePrimaryAction}
-            className="btn-primary w-full py-4 text-base"
-          >
-            {missingCount > 0 ? 'Añadir al carrito' : 'Empezar a cocinar'}
-          </button>
-        </div>
+        {recipe.upgradeTips && recipe.upgradeTips.length > 0 ? (
+          <section className="detail-content-section">
+            <div className="detail-divider-title">
+              <h2 className="detail-section-title">Para que quede más rico</h2>
+              <div className="detail-divider-title__line" />
+            </div>
+
+            <p className="upgrade-summary-copy">
+              {formatUpgradeSummary(recipe.upgradeTips)}
+            </p>
+          </section>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={handleAddIngredientsToList}
+          className="btn-primary ingredient-list-action"
+          disabled={shoppingIngredientIds.length === 0}
+        >
+          Añadir a mi lista
+        </button>
       </section>
     </main>
   )

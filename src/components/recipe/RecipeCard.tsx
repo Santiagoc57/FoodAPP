@@ -29,6 +29,8 @@ export function RecipeCard({ matched, searchParams, variant = 'default' }: Recip
   const detailUrl = `/receta/${recipe.slug}${searchParams ? `?${searchParams}` : ''}`
   const compactKcal = `${Math.round(kcalPerServing)}k`
   const featuredPriority = getFeaturedPriority(recipe.priorityTags)
+  const familyCopy = recipe.familyLabel
+  const variationCopy = recipe.variationLabel
   const missingNames = missingIngredients
     .slice(0, 2)
     .map((id) => ingredientMap.get(id)?.name ?? id)
@@ -98,7 +100,13 @@ export function RecipeCard({ matched, searchParams, variant = 'default' }: Recip
 
       <div className="recipe-card__body">
         <div>
+          {familyCopy ? (
+            <p className="recipe-card__family">{familyCopy}</p>
+          ) : null}
           <h3 className="recipe-card__title">{recipe.title}</h3>
+          {variationCopy ? (
+            <p className="recipe-card__variation">{variationCopy}</p>
+          ) : null}
           <p className="recipe-card__meta">
             {recipe.difficulty.charAt(0).toUpperCase() + recipe.difficulty.slice(1)} · {statusCopy}
           </p>

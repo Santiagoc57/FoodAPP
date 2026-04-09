@@ -4,16 +4,6 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { SVGProps } from 'react'
 
-function HomeIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" {...props}>
-      <path d="M3 10.5L12 3l9 7.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M5.5 9.5V20h13V9.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M9.5 20v-5.5h5V20" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
 function CookIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" {...props}>
@@ -45,9 +35,8 @@ function CartIcon(props: SVGProps<SVGSVGElement>) {
 }
 
 const NAV_ITEMS = [
-  { href: '/', label: 'Inicio', Icon: HomeIcon },
+  { href: '/', label: 'Recetas', Icon: BookIcon, activePaths: ['/resultados'] },
   { href: '/ingredientes', label: 'Cocinar', Icon: CookIcon },
-  { href: '/resultados', label: 'Recetas', Icon: BookIcon },
   { href: '/compra-minima', label: 'Compra', Icon: CartIcon },
 ]
 
@@ -58,7 +47,8 @@ export function BottomNav() {
     <nav className="bottom-nav" id="bottom-nav" aria-label="Navegación principal">
       {NAV_ITEMS.map((item) => {
         const isActive = pathname === item.href ||
-          (item.href !== '/' && pathname.startsWith(item.href))
+          (item.href !== '/' && pathname.startsWith(item.href)) ||
+          item.activePaths?.some((activePath) => pathname.startsWith(activePath))
 
         return (
           <Link

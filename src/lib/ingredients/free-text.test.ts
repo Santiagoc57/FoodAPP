@@ -30,6 +30,17 @@ describe('parseIngredientFreeText', () => {
     expect(parsed.suggestedIds).toEqual(['ing-huevo', 'ing-arepa'])
     expect(parsed.unmatchedTerms).toEqual(['nutella'])
   })
+
+  it('matches newly added D1-style produce and pantry staples', () => {
+    const parsed = parseIngredientFreeText('plátano, cebolla larga, aguacate, panela', ingredients)
+
+    expect(parsed.suggestedIds).toEqual([
+      'ing-platano',
+      'ing-cebolla-larga',
+      'ing-aguacate',
+      'ing-panela',
+    ])
+  })
 })
 
 describe('searchIngredientCandidates', () => {
@@ -39,5 +50,17 @@ describe('searchIngredientCandidates', () => {
     const results = searchIngredientCandidates('ques', ingredients)
 
     expect(results[0]?.id).toBe('ing-queso')
+  })
+
+  it('finds expanded D1-focused candidates without accents', () => {
+    const results = searchIngredientCandidates('maracu', ingredients)
+
+    expect(results[0]?.id).toBe('ing-maracuya')
+  })
+
+  it('ranks long phrase matches for vegetables correctly', () => {
+    const results = searchIngredientCandidates('cebolla lar', ingredients)
+
+    expect(results[0]?.id).toBe('ing-cebolla-larga')
   })
 })

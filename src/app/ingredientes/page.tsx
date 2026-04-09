@@ -11,8 +11,6 @@ import { RecipeCard } from '@/components/recipe/RecipeCard'
 import type { MatchInput } from '@/types/matching'
 import type { PriorityTag } from '@/types/recipe'
 
-const ASSUMED_PANTRY_COPY = 'Asumimos sal, azucar, aceite, pimienta, margarina y agua como basicos.'
-
 function IngredientesContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -134,8 +132,7 @@ function IngredientesContent() {
               ←
             </button>
             <div className="topbar-meta">
-              <p className="page-kicker">Paso 2</p>
-              <h1 className="screen-title">Tu nevera</h1>
+              <h1 className="screen-title">A tu medida</h1>
             </div>
           </div>
 
@@ -144,7 +141,7 @@ function IngredientesContent() {
 
         <section className="app-gutter inventory-flow animate-fade-in animate-fade-in-delay-1">
           <div className="inventory-search-hero">
-            <label className="search-box inventory-manual-search inventory-manual-search--hero" htmlFor="search-manual-ingredients">
+            <div className="search-box inventory-manual-search inventory-manual-search--hero">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -165,10 +162,18 @@ function IngredientesContent() {
                 value={manualSearch}
                 onChange={(event) => setManualSearch(event.target.value)}
                 className="search-input"
+                aria-label="Busca y agrega lo que tienes"
               />
-            </label>
-
-            <p className="inventory-pantry-note">{ASSUMED_PANTRY_COPY}</p>
+              {hasAnyInput ? (
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  className="search-box__clear"
+                >
+                  Limpiar
+                </button>
+              ) : null}
+            </div>
 
             {hasManualSearch ? (
               manualCandidates.length > 0 ? (
@@ -193,18 +198,6 @@ function IngredientesContent() {
               )
             ) : null}
           </div>
-
-          {hasAnyInput ? (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={handleClear}
-                className="btn-subtle"
-              >
-                Limpiar
-              </button>
-            </div>
-          ) : null}
 
           <div className="inventory-block">
             <div className="section-header inventory-block__header">
@@ -237,14 +230,13 @@ function IngredientesContent() {
           </div>
 
           {hasSelectedIngredients ? (
-            <div className="inventory-block">
-              <div className="section-header inventory-block__header inventory-block__header--split">
-                <div>
-                  <span className="section-label">En tiempo real</span>
-                  <h2 className="section-title mt-1">Recetas que van apareciendo</h2>
-                </div>
-                <div className="inventory-preview-counts" aria-label="Resumen de recetas">
-                  <span className="filter-pill filter-pill--accent">{liveResults.ready.length} listas</span>
+              <div className="inventory-block">
+                <div className="section-header inventory-block__header inventory-block__header--split">
+                  <div>
+                    <h2 className="section-title">Recetas</h2>
+                  </div>
+                  <div className="inventory-preview-counts" aria-label="Resumen de recetas">
+                    <span className="filter-pill filter-pill--accent">{liveResults.ready.length} listas</span>
                   <span className="filter-pill">{liveResults.almost.length} casi listas</span>
                 </div>
               </div>

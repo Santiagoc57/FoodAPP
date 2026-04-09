@@ -11,8 +11,6 @@ import { normalizeIngredientText } from '@/lib/ingredients/free-text'
 import {
   getD1StoreCatalog,
   getIngredientShoppingPrice,
-  getMonthlyPriceReferenceMeta,
-  getShoppingPriceCoverage,
 } from '@/lib/pricing'
 import { formatCOP } from '@/lib/utils/format'
 import type { PriorityTag } from '@/types/recipe'
@@ -21,6 +19,7 @@ import type { Ingredient, IngredientCategory } from '@/types/ingredient'
 import type { D1StoreCatalogItem } from '@/lib/pricing'
 
 type ShoppingVisualTone = 'gold' | 'cream' | 'mint' | 'orange'
+type ShoppingMarketLayout = 'grid' | 'list'
 type ShoppingStoreFilterId =
   | 'for-you'
   | 'produce'
@@ -84,10 +83,18 @@ const INGREDIENT_VISUALS: Record<string, { emoji: string; tone: ShoppingVisualTo
   'ing-salchicha': { emoji: '🌭', tone: 'orange' },
   'ing-jamon': { emoji: '🥓', tone: 'orange' },
   'ing-papa': { emoji: '🥔', tone: 'gold' },
+  'ing-frijoles': { emoji: '🫘', tone: 'cream' },
+  'ing-yuca': { emoji: '🥔', tone: 'cream' },
+  'ing-platano': { emoji: '🍌', tone: 'gold' },
+  'ing-carne-res': { emoji: '🥩', tone: 'gold' },
+  'ing-aguacate': { emoji: '🥑', tone: 'mint' },
+  'ing-tortilla': { emoji: '🌯', tone: 'cream' },
   'ing-banano': { emoji: '🍌', tone: 'gold' },
   'ing-cebolla': { emoji: '🧅', tone: 'mint' },
+  'ing-cebolla-larga': { emoji: '🥬', tone: 'mint' },
   'ing-tomate': { emoji: '🍅', tone: 'orange' },
   'ing-leche': { emoji: '🥛', tone: 'mint' },
+  'ing-galletas': { emoji: '🍪', tone: 'cream' },
 }
 
 const STORE_CATEGORY_LABELS: Record<ShoppingStoreCategory, string> = {
@@ -132,14 +139,6 @@ function matchesStoreFilter(filterId: ShoppingStoreFilterId, category: ShoppingS
   return filterId === category
 }
 
-function formatReferenceDate(value: string): string {
-  return new Intl.DateTimeFormat('es-CO', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date(`${value}T00:00:00`))
-}
-
 function getShoppingVisual(ingredient: Ingredient) {
   return INGREDIENT_VISUALS[ingredient.id] ?? CATEGORY_VISUALS[ingredient.category]
 }
@@ -174,32 +173,131 @@ function buildCatalogSearchText(
   ].join(' '))
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+const PACK_UNIT_PATTERN = '(?:kg|g|gr|grs|ml|l|lt|lts|un|und|unds|unidad|unidades)'
+
+function getPackTokenRegex(): RegExp {
+  return new RegExp(`\\b(\\d+(?:[.,]\\d+)?)\\s*(${PACK_UNIT_PATTERN})\\b`, 'gi')
+}
+
+function normalizePackUnit(unit: string): string {
+  const normalizedUnit = unit.toLocaleLowerCase('es-CO')
+
+  if (['gr', 'grs'].includes(normalizedUnit)) return 'g'
+  if (['lt', 'lts'].includes(normalizedUnit)) return 'l'
+  if (['un', 'und', 'unds', 'unidad', 'unidades'].includes(normalizedUnit)) return 'un'
+
+  return normalizedUnit
+}
+
+function normalizePackLabel(label: string): string {
+  return label
+    .replace(getPackTokenRegex(), (_, amount: string, unit: string) => (
+      `${amount} ${normalizePackUnit(unit)}`
+    ))
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function getPackLabelsFromTitle(title: string): string[] {
+  const labels = new Set<string>()
+
+  for (const match of title.matchAll(getPackTokenRegex())) {
+    labels.add(`${match[1]} ${normalizePackUnit(match[2])}`)
+  }
+
+  return Array.from(labels)
+}
+
+function toProductTitleCase(value: string): string {
+  return value
+    .toLocaleLowerCase('es-CO')
+    .replace(/(^|[\s/-])(\p{L})/gu, (_, separator: string, letter: string) => (
+      `${separator}${letter.toLocaleUpperCase('es-CO')}`
+    ))
+    .replace(/\b(Bbq|D1)\b/g, (word) => word.toLocaleUpperCase('es-CO'))
+    .replace(/\b(De|Del|La|Las|El|Los|Y|A|Con)\b/g, (word, offset) => (
+      offset === 0 ? word : word.toLocaleLowerCase('es-CO')
+    ))
+}
+
+function getMarketProductName(item: ShoppingMarketItem): string {
+  const packLabel = normalizePackLabel(item.displayPackLabel)
+  const flexiblePackLabel = packLabel.split(/\s+/).map(escapeRegExp).join('\\s*')
+  const cleanedTitle = item.productTitle
+    .replace(/\b\d+\s*x\b/gi, ' ')
+    .replace(getPackTokenRegex(), ' ')
+    .replace(new RegExp(`\\s*(?:1\\s*x\\s*)?${flexiblePackLabel}\\s*$`, 'i'), '')
+    .replace(/^\s*arepa\b([\s\S]*)$/i, (match) => (
+      match.replace(/\bblanca\b/gi, ' ')
+    ))
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  return toProductTitleCase(cleanedTitle || item.productTitle)
+}
+
+function getMarketProductMeta(item: ShoppingMarketItem): string {
+  const packLabels = getPackLabelsFromTitle(item.productTitle)
+  const displayPackLabel = normalizePackLabel(item.displayPackLabel)
+  if (displayPackLabel && packLabels.length === 0) {
+    packLabels.push(displayPackLabel)
+  } else if (displayPackLabel && !packLabels.includes(displayPackLabel)) {
+    packLabels.push(displayPackLabel)
+  }
+
+  const sourceDetail = item.sourceDetail
+    ?.replace(/^Rinde\s*~\s*/i, 'aprox. ')
+    .replace(/^Aprox\./, 'aprox.')
+
+  return [...packLabels, sourceDetail].filter(Boolean).join(' · ')
+}
+
 function CompraContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [productSearch, setProductSearch] = useState('')
   const [storeFilter, setStoreFilter] = useState<ShoppingStoreFilterId>('for-you')
-  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
+  const [marketLayout, setMarketLayout] = useState<ShoppingMarketLayout>('grid')
+  const [selectedProductIdsOverride, setSelectedProductIdsOverride] = useState<string[] | null>(null)
   const [isCartMenuOpen, setIsCartMenuOpen] = useState(false)
 
   const meal = searchParams.get('meal') || undefined
   const priorities = (searchParams.get('priorities') || '').split(',').filter(Boolean) as PriorityTag[]
   const ingredientIds = (searchParams.get('ingredients') || '').split(',').filter(Boolean)
+  const explicitShoppingIngredientIds = useMemo(() => (
+    Array.from(new Set((searchParams.get('shopping') || '').split(',').filter(Boolean)))
+  ), [searchParams])
   const deferredProductSearch = useDeferredValue(productSearch)
 
   const ingredientMap = useMemo(() => getIngredientMap(), [])
   const d1StoreCatalog = useMemo(() => getD1StoreCatalog(), [])
-  const monthlyReference = useMemo(() => getMonthlyPriceReferenceMeta(), [])
 
-  const { shoppingList, totalUnlocks, totalEstCost, coverage } = useMemo(() => {
-    const input: MatchInput = {
-      selectedIngredientIds: ingredientIds,
-      mealType: meal,
-      priorities,
-    }
+  const shoppingList = useMemo(() => {
+    const explicitList = explicitShoppingIngredientIds
+      .map((ingredientId) => ingredientMap.get(ingredientId))
+      .filter((ingredient): ingredient is Ingredient => (
+        ingredient !== undefined && !ingredient.isPantryBase
+      ))
+      .map((ingredient) => ({
+        ingredient,
+        unlocksRecipes: 1,
+      }))
+    const list = explicitList.length > 0
+      ? explicitList
+      : (() => {
+          const input: MatchInput = {
+            selectedIngredientIds: ingredientIds,
+            mealType: meal,
+            priorities,
+          }
 
-    const results = matchRecipes(input, getPublishedRecipes(), ingredientMap)
-    const list = generateShoppingList(results, ingredientMap)
+          const results = matchRecipes(input, getPublishedRecipes(), ingredientMap)
+          return generateShoppingList(results, ingredientMap)
+        })()
     const pricedList: PriorityShoppingItem[] = list
       .map((item) => ({
         ingredient: item.ingredient,
@@ -213,18 +311,9 @@ function CompraContent() {
         isPriorityItem: true,
       }))
 
-    return {
-      shoppingList: pricedList,
-      totalUnlocks: list.reduce((sum, item) => sum + item.unlocksRecipes, 0),
-      totalEstCost: pricedList.reduce((sum, item) => sum + item.displayPriceCOP, 0),
-      coverage: getShoppingPriceCoverage(list.map((item) => item.ingredient)),
-    }
-  }, [ingredientIds, ingredientMap, meal, priorities])
+    return pricedList
+  }, [explicitShoppingIngredientIds, ingredientIds, ingredientMap, meal, priorities])
 
-  const referenceDateLabel = formatReferenceDate(monthlyReference.updatedAt)
-  const coverageCopy = coverage.fallbackCount === 0
-    ? 'Todo el carrito ya tiene referencia D1.'
-    : `${coverage.referencedCount} de ${coverage.totalCount} ingredientes ya tienen referencia D1.`
   const normalizedProductSearch = normalizeIngredientText(deferredProductSearch)
 
   const catalogItems = useMemo(() => {
@@ -322,6 +411,18 @@ function CompraContent() {
     })
   }, [d1StoreCatalog, ingredientMap, shoppingList])
 
+  const explicitSelectedProductIds = useMemo(() => {
+    const explicitIngredientSet = new Set(explicitShoppingIngredientIds)
+    return catalogItems
+      .filter((item) => (
+        item.isPriorityItem
+        && item.ingredientIds.some((ingredientId) => explicitIngredientSet.has(ingredientId))
+      ))
+      .map((item) => item.id)
+  }, [catalogItems, explicitShoppingIngredientIds])
+
+  const selectedProductIds = selectedProductIdsOverride ?? explicitSelectedProductIds
+
   const catalogById = useMemo(
     () => new Map(catalogItems.map((item) => [item.id, item])),
     [catalogItems],
@@ -377,9 +478,6 @@ function CompraContent() {
     [selectedProducts],
   )
 
-  const cartPreviewItems = useMemo(() => selectedProducts.slice(0, 2), [selectedProducts])
-  const remainingSelectedCount = selectedProducts.length - cartPreviewItems.length
-
   const recipesWithCart = useMemo(() => {
     if (selectedProducts.length === 0) {
       return { readyCount: 0, almostCount: 0 }
@@ -421,11 +519,12 @@ function CompraContent() {
   }, [selectedProducts])
 
   const handleToggleProduct = (ingredientId: string) => {
-    setSelectedProductIds((current) => (
-      current.includes(ingredientId)
-        ? current.filter((id) => id !== ingredientId)
-        : [...current, ingredientId]
-    ))
+    setSelectedProductIdsOverride((current) => {
+      const selectedIds = current ?? selectedProductIds
+      return selectedIds.includes(ingredientId)
+        ? selectedIds.filter((id) => id !== ingredientId)
+        : [...selectedIds, ingredientId]
+    })
   }
 
   return (
@@ -443,7 +542,6 @@ function CompraContent() {
               ←
             </button>
             <div className="topbar-meta">
-              <p className="page-kicker">Compra mínima</p>
               <h1 className="screen-title">
                 Carrito <span className="headline-highlight">inteligente</span>
               </h1>
@@ -466,77 +564,72 @@ function CompraContent() {
           </section>
         ) : (
           <>
-            <section className="app-gutter surface-card surface-card--soft animate-fade-in animate-fade-in-delay-2">
-              <div className="purchase-summary-grid">
-                <div className="purchase-stat purchase-stat-primary">
-                  <span className="purchase-stat__label">Total carrito</span>
-                  <strong className="purchase-stat__value">{formatCOP(totalEstCost)}</strong>
-                  <span className="purchase-stat__copy">
-                    {shoppingList.length} producto{shoppingList.length > 1 ? 's' : ''} priorizado{shoppingList.length > 1 ? 's' : ''}
-                  </span>
-                </div>
-
-                <div className="purchase-stat">
-                  <span className="purchase-stat__label">Cobertura</span>
-                  <strong className="purchase-stat__value">{coverage.referencedCount}/{coverage.totalCount}</strong>
-                  <span className="purchase-stat__copy">
-                    {coverage.fallbackCount === 0 ? 'Todo con match claro' : `${coverage.fallbackCount} estimado${coverage.fallbackCount > 1 ? 's' : ''}`}
-                  </span>
-                </div>
-
-                <div className="purchase-stat">
-                  <span className="purchase-stat__label">Actualizado</span>
-                  <strong className="purchase-stat__value purchase-stat__value--compact">{referenceDateLabel}</strong>
-                  <span className="purchase-stat__copy">{monthlyReference.cadenceLabel}</span>
-                </div>
-              </div>
-
-              <div className="mt-5 flex flex-wrap gap-2.5">
-                <span className="purchase-chip purchase-chip--success">✨ Esta compra desbloquea hasta {totalUnlocks} recetas</span>
-                <span className="purchase-chip">{coverageCopy}</span>
-                <a
-                  href={monthlyReference.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-subtle"
-                >
-                  Ver D1 ↗
-                </a>
-              </div>
-            </section>
-
             <section className="app-gutter animate-fade-in animate-fade-in-delay-3">
               <div className="shopping-market-toolbar">
-                <div className="section-header mb-0">
-                  <div>
-                    <span className="section-label">Prioridad de compra</span>
-                    <h2 className="section-title mt-1">Qué comprar primero</h2>
-                  </div>
-                </div>
+                <div className="shopping-market-search-row">
+                  <label className="search-box shopping-market-search" htmlFor="shopping-market-search">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="search-box__icon"
+                      aria-hidden="true"
+                    >
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
+                    <input
+                      id="shopping-market-search"
+                      type="search"
+                      value={productSearch}
+                      onChange={(event) => setProductSearch(event.target.value)}
+                      placeholder="Buscar alimentos o productos"
+                      className="search-input"
+                    />
+                  </label>
 
-                <label className="search-box shopping-market-search" htmlFor="shopping-market-search">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="search-box__icon"
-                    aria-hidden="true"
+                  <button
+                    type="button"
+                    className="shopping-layout-toggle"
+                    onClick={() => setMarketLayout((current) => current === 'grid' ? 'list' : 'grid')}
+                    aria-label={marketLayout === 'grid' ? 'Ver productos en modo horizontal' : 'Ver productos en grilla'}
+                    title={marketLayout === 'grid' ? 'Modo horizontal' : 'Modo grilla'}
                   >
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="m20 20-3.5-3.5" />
-                  </svg>
-                  <input
-                    id="shopping-market-search"
-                    type="search"
-                    value={productSearch}
-                    onChange={(event) => setProductSearch(event.target.value)}
-                    placeholder="Buscar alimentos o productos"
-                    className="search-input"
-                  />
-                </label>
+                    {marketLayout === 'grid' ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M5 7h14" />
+                        <path d="M5 12h14" />
+                        <path d="M5 17h14" />
+                      </svg>
+                    ) : (
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M5 5h5v5H5z" />
+                        <path d="M14 5h5v5h-5z" />
+                        <path d="M5 14h5v5H5z" />
+                        <path d="M14 14h5v5h-5z" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
 
                 <div className="shopping-store-filter-strip" aria-label="Pasillos del catalogo">
                   {STORE_FILTERS.map((filter) => {
@@ -570,23 +663,19 @@ function CompraContent() {
                   No encontramos productos con ese nombre en el catalogo disponible.
                 </div>
               ) : (
-                <div className="shopping-market-grid">
+                <div className={`shopping-market-grid shopping-market-grid--${marketLayout}`}>
                   {visibleShoppingItems.map((item, index) => {
+                    const isSelected = selectedProductIds.includes(item.id)
+                    const productName = getMarketProductName(item)
+                    const productMeta = getMarketProductMeta(item)
+
                     return (
                       <article
                         key={item.id}
-                        className="shopping-market-card animate-fade-in"
+                        className={`shopping-market-card shopping-market-card--${marketLayout} animate-fade-in${isSelected ? ' shopping-market-card--selected' : ''}`}
                         style={{ animationDelay: `${index * 0.05}s`, opacity: 0 }}
                       >
                         <div className={`shopping-market-card__visual shopping-market-card__visual--${item.visual.tone}`}>
-                          {item.unlocksRecipes > 0 ? (
-                            <div className="shopping-market-card__topline">
-                              <span className="shopping-market-card__impact-badge">
-                                +{item.unlocksRecipes} rec
-                              </span>
-                            </div>
-                          ) : null}
-
                           <div className="shopping-market-card__product">
                             <div className="shopping-market-card__product-shadow" />
                             {item.sourceImageUrl ? (
@@ -606,42 +695,53 @@ function CompraContent() {
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleToggleProduct(item.id)}
-                          className={`shopping-market-card__add${selectedProductIds.includes(item.id) ? ' shopping-market-card__add--active' : ''}`}
-                          aria-label={selectedProductIds.includes(item.id)
-                            ? `Quitar ${item.productTitle} de tu lista`
-                            : `Agregar ${item.productTitle} a tu lista`}
-                          aria-pressed={selectedProductIds.includes(item.id)}
-                        >
-                          {selectedProductIds.includes(item.id) ? (
-                            <span className="shopping-market-card__add-check" aria-hidden="true">✓</span>
-                          ) : (
-                            <span className="shopping-market-card__add-icon" aria-hidden="true" />
-                          )}
-                        </button>
-
                         <div className="shopping-market-card__content">
-                          <div className="shopping-market-card__price-row">
+                          <div className="shopping-market-card__head">
+                            <h3 className="shopping-market-card__title" title={item.productTitle}>{productName}</h3>
                             <p className="shopping-market-card__price">{formatCOP(item.displayPriceCOP)}</p>
-                            {item.sourceUrl ? (
-                              <a
-                                href={item.sourceUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="shopping-market-card__price-link"
-                                aria-label={`Abrir ${item.productTitle} en D1`}
-                              >
-                                ↗
-                              </a>
+                          </div>
+                          <div className="shopping-market-card__meta-row">
+                            {productMeta ? (
+                              <p className="shopping-market-card__unit">{productMeta}</p>
                             ) : null}
                           </div>
-                          {item.sourceDetail ? (
-                            <p className="shopping-market-card__support">{item.sourceDetail}</p>
+                        </div>
+
+                        <div className="shopping-market-card__actions">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleProduct(item.id)}
+                            className={`shopping-market-card__add${isSelected ? ' shopping-market-card__add--active' : ''}`}
+                            aria-label={isSelected
+                              ? `Quitar ${item.productTitle} de tu lista`
+                              : `Agregar ${item.productTitle} a tu lista`}
+                            aria-pressed={isSelected}
+                          >
+                            {isSelected ? (
+                              <span className="shopping-market-card__add-check" aria-hidden="true">✓</span>
+                            ) : (
+                              <span className="shopping-market-card__add-icon" aria-hidden="true" />
+                            )}
+                          </button>
+                          {item.unlocksRecipes > 0 ? (
+                            <span
+                              className="shopping-market-card__impact-badge"
+                              aria-label={`${item.unlocksRecipes} receta${item.unlocksRecipes !== 1 ? 's' : ''} desbloqueada${item.unlocksRecipes !== 1 ? 's' : ''}`}
+                            >
+                              {item.unlocksRecipes}
+                            </span>
                           ) : null}
-                          <h3 className="shopping-market-card__title">{item.productTitle}</h3>
-                          <p className="shopping-market-card__unit">1 x {item.displayPackLabel}</p>
+                          {item.sourceUrl ? (
+                            <a
+                              href={item.sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="shopping-market-card__price-link"
+                              aria-label={`Abrir ${item.productTitle} en D1`}
+                            >
+                              ↗
+                            </a>
+                          ) : null}
                         </div>
                       </article>
                     )
@@ -660,35 +760,9 @@ function CompraContent() {
                   onClick={() => setIsCartMenuOpen(true)}
                   aria-label={`Abrir carrito con ${selectedProducts.length} productos`}
                 >
-                  <div className="shopping-cart-dock__preview" aria-hidden="true">
-                    <div className="shopping-cart-dock__thumbs">
-                      {cartPreviewItems.map((item) => {
-                        return (
-                          <span key={item.id} className="shopping-cart-dock__thumb">
-                            {item.sourceImageUrl ? (
-                              <Image
-                                src={item.sourceImageUrl}
-                                alt={item.productTitle}
-                                width={64}
-                                height={64}
-                                loading="lazy"
-                                className="shopping-cart-dock__thumb-image"
-                              />
-                            ) : (
-                              <span className="shopping-cart-dock__thumb-fallback">
-                                {item.visual.emoji}
-                              </span>
-                            )}
-                            <span className="shopping-cart-dock__thumb-badge">1</span>
-                          </span>
-                        )
-                      })}
-                    </div>
-                    {remainingSelectedCount > 0 ? (
-                      <span className="shopping-cart-dock__more-badge">+{remainingSelectedCount}</span>
-                    ) : null}
-                  </div>
-
+                  <span className="shopping-cart-dock__badge" aria-hidden="true">
+                    {selectedProducts.length}
+                  </span>
                   <div className="shopping-cart-dock__summary">
                     <strong className="shopping-cart-dock__count">
                       {selectedProducts.length} producto{selectedProducts.length > 1 ? 's' : ''}
@@ -699,7 +773,7 @@ function CompraContent() {
                       {recipesWithCart.almostCount > 0 ? ` • ${recipesWithCart.almostCount} cerca` : ''}
                     </span>
                   </div>
-                  <span className="shopping-cart-dock__action">Ir a canasta</span>
+                  <span className="shopping-cart-dock__action">Canasta</span>
                 </button>
 
                 {isCartMenuOpen ? (

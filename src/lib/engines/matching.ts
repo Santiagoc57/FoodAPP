@@ -4,6 +4,7 @@ import type { MatchedRecipe, MatchCategory, MatchResult, MatchInput } from '@/ty
 import { calculateRecipeCost } from './cost'
 import { calculateNutrition } from './nutrition'
 import { SCORE_WEIGHTS, NORMALIZATION } from '@/lib/utils/constants'
+import { dedupeMatchedRecipesByFamily } from '@/lib/recipes/editorial'
 
 /**
  * Motor de matching principal.
@@ -61,12 +62,18 @@ export function matchRecipes(
   allMatched.sort((a, b) => b.score - a.score)
 
   // Clasificar en grupos
-  const ready = allMatched.filter((m) => m.category === 'ready')
-  const almost = allMatched.filter((m) => m.category === 'almost')
+  const ready = dedupeMatchedRecipesByFamily(allMatched.filter((m) => m.category === 'ready'))
+  const almost = dedupeMatchedRecipesByFamily(allMatched.filter((m) => m.category === 'almost'))
 
   // Top 5 más baratas y más rápidas (de todas las que puede hacer o casi)
-  const cheapest = [...allMatched].sort((a, b) => a.costPerServingCOP - b.costPerServingCOP).slice(0, 5)
-  const fastest = [...allMatched].sort((a, b) => a.recipe.prepTimeMinutes - b.recipe.prepTimeMinutes).slice(0, 5)
+  const cheapest = dedupeMatchedRecipesByFamily(
+    [...allMatched]
+      .sort((a, b) => a.costPerServingCOP - b.costPerServingCOP)
+  ).slice(0, 5)
+  const fastest = dedupeMatchedRecipesByFamily(
+    [...allMatched]
+      .sort((a, b) => a.recipe.prepTimeMinutes - b.recipe.prepTimeMinutes)
+  ).slice(0, 5)
 
   return { ready, almost, cheapest, fastest }
 }
