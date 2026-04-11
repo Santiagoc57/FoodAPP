@@ -44,6 +44,34 @@ function RecetaDetailContent() {
   const detailQuery = searchParams.toString()
   const swipeStartX = useRef<number | null>(null)
   const swipeStartY = useRef<number | null>(null)
+  const heroImageUrls = useMemo(() => {
+    if (!recipe) return []
+
+    const urls = [recipe.imageUrl]
+    const secondaryVariant = familyVariants.find((variant) => (
+      variant.slug !== recipe.slug && variant.imageUrl !== recipe.imageUrl
+    ))
+
+    if (secondaryVariant?.imageUrl) {
+      urls.push(secondaryVariant.imageUrl)
+    }
+
+    return urls.slice(0, 2)
+  }, [familyVariants, recipe])
+  const heroImageAlts = useMemo(() => {
+    if (!recipe) return []
+
+    const alts = [recipe.title]
+    const secondaryVariant = familyVariants.find((variant) => (
+      variant.slug !== recipe.slug && variant.imageUrl !== recipe.imageUrl
+    ))
+
+    if (secondaryVariant?.title) {
+      alts.push(secondaryVariant.title)
+    }
+
+    return alts.slice(0, 2)
+  }, [familyVariants, recipe])
 
   if (!recipe) {
     return (
@@ -137,11 +165,25 @@ function RecetaDetailContent() {
       onTouchStart={handleVariantTouchStart}
       onTouchEnd={handleVariantTouchEnd}
     >
-      <div className="detail-hero">
-        <img
-          src={recipe.imageUrl}
-          alt={recipe.title}
-        />
+      <div className={`detail-hero${heroImageUrls.length > 1 ? ' detail-hero--gallery' : ''}`}>
+        {heroImageUrls.length > 1 ? (
+          <div className="detail-hero__gallery" aria-label={`Fotos de ${recipe.title}`}>
+            {heroImageUrls.map((imageUrl, index) => (
+              <img
+                key={`${recipe.slug}-${imageUrl}`}
+                className="detail-hero__image"
+                src={imageUrl}
+                alt={heroImageAlts[index] ?? recipe.title}
+              />
+            ))}
+          </div>
+        ) : (
+          <img
+            className="detail-hero__image"
+            src={recipe.imageUrl}
+            alt={recipe.title}
+          />
+        )}
 
         <div className="detail-toolbar">
           <button

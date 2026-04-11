@@ -274,6 +274,7 @@ Estado de esta pasada:
 - `src/lib/data/recipe-images.ts` quedó apuntando a 113 slugs locales.
 - Las recetas con foto local ahora resuelven primero `/recipes/<slug>.webp` y solo caen al fallback externo si no hay archivo local.
 - Se dejaron fuera 11 archivos que no tenían slug publicado o eran assets de referencia sin receta activa.
+- En recetas con variante visual distinta, el detalle puede mostrar hasta 2 fotos en la franja superior.
 
 Ejemplos de lo que quedó fuera por ahora:
 
