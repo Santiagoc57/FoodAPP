@@ -15,7 +15,7 @@ import { MEAL_TYPE_LABELS, PRIORITY_EMOJI, PRIORITY_LABELS } from '@/lib/utils/c
 import { formatCOP, formatKcal, formatTime } from '@/lib/utils/format'
 
 const HOME_CATEGORIES: Array<{
-  id: 'popular' | MealType
+  id: 'popular' | MealType | 'soup' | 'salad'
   label: string
   icon: string
 }> = [
@@ -23,6 +23,8 @@ const HOME_CATEGORIES: Array<{
   { id: 'lunch', label: 'Almuerzo', icon: '🍔' },
   { id: 'dinner', label: 'Cena', icon: '🍜' },
   { id: 'snack', label: 'Snack', icon: '🍪' },
+  { id: 'soup', label: 'Sopas', icon: '🥣' },
+  { id: 'salad', label: 'Ensaladas', icon: '🥗' },
   { id: 'popular', label: 'Popular', icon: '★' },
 ]
 
@@ -47,7 +49,7 @@ function getHomePriorityTag(priorityTags: PriorityTag[]): PriorityTag {
 
 export default function HomePage() {
   const router = useRouter()
-  const [selectedMeal, setSelectedMeal] = useState<MealType | null>(null)
+  const [selectedMeal, setSelectedMeal] = useState<MealType | 'soup' | 'salad' | null>(null)
   const [selectedPriorities, setSelectedPriorities] = useState<PriorityTag[]>([])
   const [search, setSearch] = useState('')
   const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -84,12 +86,14 @@ export default function HomePage() {
   }, [normalizedSearch, publishedRecipes, selectedPriorities])
 
   const homeCategoryCounts = useMemo(() => {
-    const counts: Record<'popular' | MealType, number> = {
+    const counts: Record<'popular' | MealType | 'soup' | 'salad', number> = {
       popular: dedupeRecipesByFamily(homeRecipes).length,
       breakfast: 0,
       lunch: 0,
       dinner: 0,
       snack: 0,
+      soup: 0,
+      salad: 0,
     }
 
     ;(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).forEach((mealType) => {
@@ -97,6 +101,13 @@ export default function HomePage() {
         homeRecipes.filter((recipe) => recipe.mealType === mealType)
       ).length
     })
+
+    counts.soup = dedupeRecipesByFamily(
+      homeRecipes.filter((recipe) => /sopa|crema|caldo|sancocho/i.test(recipe.title))
+    ).length
+    counts.salad = dedupeRecipesByFamily(
+      homeRecipes.filter((recipe) => /ensalada/i.test(recipe.title))
+    ).length
 
     return counts
   }, [homeRecipes])
@@ -112,7 +123,13 @@ export default function HomePage() {
     let recipes = homeRecipes
 
     if (selectedMeal) {
-      recipes = recipes.filter((recipe) => recipe.mealType === selectedMeal)
+      if (selectedMeal === 'soup') {
+        recipes = recipes.filter((recipe) => /sopa|crema|caldo|sancocho/i.test(recipe.title))
+      } else if (selectedMeal === 'salad') {
+        recipes = recipes.filter((recipe) => /ensalada/i.test(recipe.title))
+      } else {
+        recipes = recipes.filter((recipe) => recipe.mealType === selectedMeal)
+      }
     }
 
     return recipes
@@ -185,7 +202,7 @@ export default function HomePage() {
     router.push(queryString ? `/resultados?${queryString}` : '/resultados')
   }
 
-  const handleMealSelect = (nextMeal: MealType | null) => {
+  const handleMealSelect = (nextMeal: MealType | 'soup' | 'salad' | null) => {
     setSelectedMeal(nextMeal)
     setVisibleRecipeCount(HOME_RECIPE_BATCH_SIZE)
   }
@@ -210,7 +227,9 @@ export default function HomePage() {
     setVisibleRecipeCount(HOME_RECIPE_BATCH_SIZE)
   }
 
-  const sectionTitle = selectedMeal ? MEAL_TYPE_LABELS[selectedMeal] : 'Recetas populares'
+  const sectionTitle = selectedMeal
+    ? (MEAL_TYPE_LABELS[selectedMeal as keyof typeof MEAL_TYPE_LABELS] || (selectedMeal === 'soup' ? 'Sopas' : 'Ensaladas'))
+    : 'Recetas populares'
 
   return (
     <main className="home-page pb-nav">

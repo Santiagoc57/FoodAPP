@@ -2890,6 +2890,37 @@ body::after {
   .bottom-nav {
     width: 100vw;
   }
+
+  .circle-scroll.home-category-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.85rem 0.4rem;
+    overflow-x: visible;
+  }
+
+  .circle-choice {
+    min-width: 0;
+    gap: 0.45rem;
+  }
+
+  .circle-choice__icon {
+    width: 3.8rem;
+    height: 3.8rem;
+    font-size: 1.35rem;
+  }
+
+  .circle-choice__label {
+    font-size: 0.7rem;
+    line-height: 1.1;
+  }
+
+  .count-badge {
+    top: -0.14rem;
+    right: -0.14rem;
+    min-width: 1.18rem;
+    height: 1.18rem;
+    font-size: 0.58rem;
+  }
 }
 
 @media (max-width: 420px) {

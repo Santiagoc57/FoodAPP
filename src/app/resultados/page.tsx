@@ -16,7 +16,7 @@ import type { MealType, PriorityTag } from '@/types/recipe'
 import type { MatchInput } from '@/types/matching'
 
 const RECIPE_MEAL_FILTERS: Array<{
-  id: 'popular' | MealType
+  id: 'popular' | MealType | 'soup' | 'salad'
   label: string
   icon: string
 }> = [
@@ -24,6 +24,8 @@ const RECIPE_MEAL_FILTERS: Array<{
   { id: 'lunch', label: 'Almuerzo', icon: '🍔' },
   { id: 'dinner', label: 'Cena', icon: '🍜' },
   { id: 'snack', label: 'Snack', icon: '🍪' },
+  { id: 'soup', label: 'Sopas', icon: '🥣' },
+  { id: 'salad', label: 'Ensaladas', icon: '🥗' },
   { id: 'popular', label: 'Popular', icon: '★' },
 ]
 
@@ -59,7 +61,12 @@ function ResultadosContent() {
 
   const browseRecipes = useMemo(() => {
     const scopedRecipes = publishedRecipes
-      .filter((recipe) => !meal || recipe.mealType === meal)
+      .filter((recipe) => {
+        if (!meal) return true
+        if (meal === 'soup') return /sopa|crema|caldo|sancocho/i.test(recipe.title)
+        if (meal === 'salad') return /ensalada/i.test(recipe.title)
+        return recipe.mealType === meal
+      })
       .map((recipe, index) => {
         const priorityHits = priorities.reduce((sum, priority) => (
           recipe.priorityTags.includes(priority) ? sum + 1 : sum
@@ -112,17 +119,19 @@ function ResultadosContent() {
   const paramsString = searchParams.toString()
   const shoppingUrl = `/compra-minima?${paramsString}`
   const browseTitle = meal
-    ? MEAL_TYPE_LABELS[meal as keyof typeof MEAL_TYPE_LABELS]
+    ? (MEAL_TYPE_LABELS[meal as keyof typeof MEAL_TYPE_LABELS] || (meal === 'soup' ? 'Sopas' : 'Ensaladas'))
     : 'Todas las recetas'
   const activeFilters = priorities.map((priority) => PRIORITY_LABELS[priority])
 
   const mealCounts = useMemo(() => {
-    const counts: Record<'popular' | MealType, number> = {
+    const counts: Record<'popular' | MealType | 'soup' | 'salad', number> = {
       popular: 0,
       breakfast: 0,
       lunch: 0,
       dinner: 0,
       snack: 0,
+      soup: 0,
+      salad: 0,
     }
 
     if (isBrowseMode) {
@@ -137,6 +146,13 @@ function ResultadosContent() {
           filteredBrowseRecipes.filter((recipe) => recipe.mealType === mealType)
         ).length
       })
+
+      counts.soup = dedupeRecipesByFamily(
+        filteredBrowseRecipes.filter((recipe) => /sopa|crema|caldo|sancocho/i.test(recipe.title))
+      ).length
+      counts.salad = dedupeRecipesByFamily(
+        filteredBrowseRecipes.filter((recipe) => /ensalada/i.test(recipe.title))
+      ).length
 
       return counts
     }
@@ -161,7 +177,7 @@ function ResultadosContent() {
     return counts
   }, [ingredientIds, ingredientMap, isBrowseMode, priorities, publishedRecipes])
 
-  const handleMealSelect = (nextMeal: MealType | null) => {
+  const handleMealSelect = (nextMeal: MealType | 'soup' | 'salad' | null) => {
     const params = new URLSearchParams(searchParams.toString())
 
     if (nextMeal) params.set('meal', nextMeal)

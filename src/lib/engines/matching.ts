@@ -26,7 +26,15 @@ export function matchRecipes(
 
   for (const recipe of recipes) {
     // Filtrar por tipo de comida si se especificó
-    if (input.mealType && recipe.mealType !== input.mealType) continue
+    if (input.mealType) {
+      if (input.mealType === 'soup') {
+        if (!/sopa|crema|caldo|sancocho/i.test(recipe.title)) continue
+      } else if (input.mealType === 'salad') {
+        if (!/ensalada/i.test(recipe.title)) continue
+      } else if (recipe.mealType !== input.mealType) {
+        continue
+      }
+    }
     if (!recipe.isPublished) continue
 
     const { matched, missing, category } = classifyRecipe(recipe, selectedSet, ingredientMap)
