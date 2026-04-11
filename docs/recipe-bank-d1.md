@@ -258,6 +258,32 @@ Snacks y onces:
 - Arequipe con galletas
 - Panela con queso
 - Buñuelo
+
+### Import de imágenes
+
+Se hizo una importación local desde `/Users/santiagocordoba/Documents` hacia `public/recipes` con fotos de:
+
+- `cenas`
+- `almuerzos`
+- `ensaladas`
+- `sopas`
+
+Estado de esta pasada:
+
+- 97 archivos de imagen quedaron copiados y renombrados al slug de receta.
+- `src/lib/data/recipe-images.ts` quedó apuntando a 113 slugs locales.
+- Las recetas con foto local ahora resuelven primero `/recipes/<slug>.webp` y solo caen al fallback externo si no hay archivo local.
+- Se dejaron fuera 11 archivos que no tenían slug publicado o eran assets de referencia sin receta activa.
+
+Ejemplos de lo que quedó fuera por ahora:
+
+- `galletas-saltin-con-mermelada`
+- `zucaritas-con-leche`
+- `chocolatina-con-pan-o-galletas`
+- `gemini-imagen-41`
+- `gemini-generated-image-fjxhp5fjxhp5fjxh`
+
+En la práctica, la cobertura útil ya quedó en el recetario activo; lo que no entró es material sin receta publicada todavía o material de prueba.
 - Almojábana
 - Pandebono
 - Parva surtida
