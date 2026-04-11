@@ -1,13 +1,30 @@
 'use client'
 
-import { useMemo, Suspense } from 'react'
-import { useRouter, useSearchParams, useParams } from 'next/navigation'
-import { getRecipeBySlug } from '@/lib/data/seed-recipes'
-import { getIngredientMap, getIngredientById } from '@/lib/data/seed-ingredients'
+import { Suspense, useMemo, useRef, type TouchEvent } from 'react'
+import Link from 'next/link'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { getPublishedRecipes, getRecipeBySlug } from '@/lib/data/seed-recipes'
+import { getIngredientById, getIngredientMap } from '@/lib/data/seed-ingredients'
 import { calculateRecipeCost } from '@/lib/engines/cost'
 import { calculateNutrition } from '@/lib/engines/nutrition'
+import { getRecipeFamilyVariants, getRecipeVariationDisplayLabel } from '@/lib/recipes/editorial'
 import { formatCOP, formatKcal, formatTime } from '@/lib/utils/format'
-import { PRIORITY_LABELS, PRIORITY_EMOJI, MEAL_TYPE_LABELS, MEAL_TYPE_EMOJI } from '@/lib/utils/constants'
+
+function formatUpgradeFragment(value: string): string {
+  return value
+    .trim()
+    .replace(/\.$/, '')
+    .replace(/^Si quieres [^,]+,\s*/i, '')
+    .replace(/^./, (match) => match.toLowerCase())
+}
+
+function formatUpgradeSummary(tips: Array<{ tip: string }>): string {
+  const fragments = tips.map((tip) => formatUpgradeFragment(tip.tip))
+
+  if (fragments.length === 0) return ''
+  const summary = fragments.join('; ')
+  return `${summary.replace(/^./u, (match) => match.toLocaleUpperCase('es-CO'))}.`
+}
 
 function RecetaDetailContent() {
   const router = useRouter()
@@ -20,15 +37,55 @@ function RecetaDetailContent() {
 
   const recipe = useMemo(() => getRecipeBySlug(slug), [slug])
   const ingredientMap = useMemo(() => getIngredientMap(), [])
+  const publishedRecipes = useMemo(() => getPublishedRecipes(), [])
+  const familyVariants = useMemo(() => (
+    recipe ? getRecipeFamilyVariants(recipe, publishedRecipes) : []
+  ), [publishedRecipes, recipe])
+  const detailQuery = searchParams.toString()
+  const swipeStartX = useRef<number | null>(null)
+  const swipeStartY = useRef<number | null>(null)
+  const heroImageUrls = useMemo(() => {
+    if (!recipe) return []
+
+    const urls = [recipe.imageUrl]
+    const secondaryVariant = familyVariants.find((variant) => (
+      variant.slug !== recipe.slug && variant.imageUrl !== recipe.imageUrl
+    ))
+
+    if (secondaryVariant?.imageUrl) {
+      urls.push(secondaryVariant.imageUrl)
+    }
+
+    return urls.slice(0, 2)
+  }, [familyVariants, recipe])
+  const heroImageAlts = useMemo(() => {
+    if (!recipe) return []
+
+    const alts = [recipe.title]
+    const secondaryVariant = familyVariants.find((variant) => (
+      variant.slug !== recipe.slug && variant.imageUrl !== recipe.imageUrl
+    ))
+
+    if (secondaryVariant?.title) {
+      alts.push(secondaryVariant.title)
+    }
+
+    return alts.slice(0, 2)
+  }, [familyVariants, recipe])
 
   if (!recipe) {
     return (
-      <main className="min-h-screen flex items-center justify-center p-5">
-        <div className="text-center">
-          <div className="text-6xl mb-4">🤷</div>
-          <h1 className="text-2xl font-bold mb-2">Receta no encontrada</h1>
-          <button onClick={() => router.back()} className="btn-primary mt-4">Volver</button>
-        </div>
+      <main className="app-page pb-nav">
+        <section className="app-gutter empty-state" style={{ marginTop: '1rem' }}>
+          <div className="empty-state__icon" aria-hidden="true">🤷</div>
+          <h1 className="text-[1.5rem] font-black">Receta no encontrada</h1>
+          <p className="mt-3 text-sm leading-6" style={{ color: 'var(--text-secondary)' }}>
+            Esta receta ya no está disponible o el enlace se rompió en el camino.
+          </p>
+          <button type="button" onClick={() => router.back()} className="btn-primary mt-6 px-6 py-4">
+            Volver
+          </button>
+        </section>
       </main>
     )
   }
@@ -36,147 +93,318 @@ function RecetaDetailContent() {
   const cost = calculateRecipeCost(recipe, ingredientMap)
   const nutrition = calculateNutrition(recipe, ingredientMap)
 
-  const ingredientGroups = recipe.ingredients.map((ri) => {
-    const ingredient = getIngredientById(ri.ingredientId)
+  const getRecipeDetailHref = (variantSlug: string): string => (
+    `/receta/${variantSlug}${detailQuery ? `?${detailQuery}` : ''}`
+  )
+  const tiktokPreparationsHref = `https://www.tiktok.com/search?q=${encodeURIComponent(`${recipe.title} receta`)}`
+
+  const navigateToVariantOffset = (offset: number) => {
+    if (familyVariants.length <= 1) return
+
+    const activeVariantIndex = familyVariants.findIndex((variant) => variant.slug === recipe.slug)
+    const currentIndex = activeVariantIndex >= 0 ? activeVariantIndex : 0
+    const nextIndex = (currentIndex + offset + familyVariants.length) % familyVariants.length
+    const nextVariant = familyVariants[nextIndex]
+
+    if (!nextVariant || nextVariant.slug === recipe.slug) return
+
+    router.push(getRecipeDetailHref(nextVariant.slug))
+  }
+
+  const handleVariantTouchStart = (event: TouchEvent<HTMLElement>) => {
+    if (familyVariants.length <= 1) return
+
+    const touch = event.touches[0]
+    swipeStartX.current = touch.clientX
+    swipeStartY.current = touch.clientY
+  }
+
+  const handleVariantTouchEnd = (event: TouchEvent<HTMLElement>) => {
+    if (familyVariants.length <= 1 || swipeStartX.current === null || swipeStartY.current === null) return
+
+    const touch = event.changedTouches[0]
+    const deltaX = touch.clientX - swipeStartX.current
+    const deltaY = touch.clientY - swipeStartY.current
+
+    swipeStartX.current = null
+    swipeStartY.current = null
+
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return
+
+    navigateToVariantOffset(deltaX > 0 ? 1 : -1)
+  }
+
+  const ingredientGroups = recipe.ingredients.map((item) => {
+    const ingredient = getIngredientById(item.ingredientId)
     const isPantry = ingredient?.isPantryBase ?? false
-    const isAvailable = isPantry || selectedSet.has(ri.ingredientId)
-    return { ...ri, ingredient, isPantry, isAvailable }
+    const isAvailable = isPantry || selectedSet.has(item.ingredientId)
+    return { ...item, ingredient, isPantry, isAvailable }
   })
 
-  const missingCount = ingredientGroups.filter((g) => !g.isAvailable && !g.isPantry && !g.isOptional).length
+  const visibleIngredientGroups = ingredientGroups.filter((group) => !group.isPantry)
+  const requiredVisibleIngredientGroups = visibleIngredientGroups.filter((group) => !group.isOptional)
+  const missingVisibleIngredientIds = requiredVisibleIngredientGroups
+    .filter((group) => !group.isAvailable)
+    .map((group) => group.ingredientId)
+  const shoppingIngredientIds = missingVisibleIngredientIds.length > 0
+    ? missingVisibleIngredientIds
+    : requiredVisibleIngredientGroups.map((group) => group.ingredientId)
+
+  const handleAddIngredientsToList = () => {
+    if (shoppingIngredientIds.length === 0) return
+
+    const params = new URLSearchParams(detailQuery)
+    params.set('shopping', Array.from(new Set(shoppingIngredientIds)).join(','))
+
+    router.push(`/compra-minima?${params.toString()}`)
+  }
 
   return (
-    <main className="min-h-screen bg-gray-100">
-      {/* Hero Image */}
-      <div className="relative w-full h-[45vh]">
-        <img
-          src={recipe.imageUrl}
-          alt={recipe.title}
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-black/10" />
-        
-        {/* Top Floating Nav */}
-        <div className="absolute top-0 left-0 right-0 p-5 pt-[env(safe-area-inset-top)] flex justify-between items-center z-10">
-          <button
-            onClick={() => router.back()}
-            className="w-10 h-10 rounded-full bg-white/60 backdrop-blur-md flex items-center justify-center shadow-sm text-gray-800"
-            aria-label="Volver"
-          >
-            ←
-          </button>
-          <button
-            className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-lg text-red-500"
-            aria-label="Guardar"
-          >
-            ♥
-          </button>
-        </div>
-      </div>
-
-      {/* Slide-up Sheet Content */}
-      <div className="detail-sheet shadow-sheet mx-auto max-w-[430px]">
-        {/* Soft handle indicator */}
-        <div className="sheet-handle" />
-
-        <div className="animate-fade-in">
-          {/* Tags */}
-          <div className="flex items-center gap-2 mb-3">
-            <span className="stat-pill border bg-amber-50 text-amber-600 border-amber-200">
-              {MEAL_TYPE_EMOJI[recipe.mealType]} {MEAL_TYPE_LABELS[recipe.mealType]}
-            </span>
-            <span className="stat-pill border bg-gray-50 text-gray-500 border-gray-200 capitalize">
-              {recipe.difficulty}
-            </span>
-            {recipe.priorityTags.map(tag => (
-              <span key={tag} className="stat-pill border bg-orange-50 text-orange-600 border-orange-200">
-                {PRIORITY_EMOJI[tag]} {PRIORITY_LABELS[tag]}
-              </span>
+    <main
+      className="detail-page"
+      onTouchStart={handleVariantTouchStart}
+      onTouchEnd={handleVariantTouchEnd}
+    >
+      <div className={`detail-hero${heroImageUrls.length > 1 ? ' detail-hero--gallery' : ''}`}>
+        {heroImageUrls.length > 1 ? (
+          <div className="detail-hero__gallery" aria-label={`Fotos de ${recipe.title}`}>
+            {heroImageUrls.map((imageUrl, index) => (
+              <img
+                key={`${recipe.slug}-${imageUrl}`}
+                className="detail-hero__image"
+                src={imageUrl}
+                alt={heroImageAlts[index] ?? recipe.title}
+              />
             ))}
           </div>
+        ) : (
+          <img
+            className="detail-hero__image"
+            src={recipe.imageUrl}
+            alt={recipe.title}
+          />
+        )}
 
-          <h1 className="text-3xl font-extrabold tracking-tight mb-2 leading-tight">
-            {recipe.title}
-          </h1>
+        <div className="detail-toolbar">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="detail-toolbar__button"
+            aria-label="Volver"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+          </button>
 
-          <p className="text-sm text-gray-500 mb-6 leading-relaxed">
-            Una deliciosa selección para preparar tus platillos favoritos. {missingCount > 0 
-              ? `Te falta${missingCount > 1 ? 'n' : ''} ${missingCount} ingrediente${missingCount > 1 ? 's' : ''}.` 
-              : 'Tienes todos los ingredientes en casa.'}
-          </p>
-
-          {/* Key Stats Row */}
-          <div className="flex items-center justify-between mb-8 px-4 py-2 border-y border-gray-100">
-            <div className="flex flex-col items-center">
-              <span className="text-2xl text-rose-500 mb-1">⏱️</span>
-              <span className="text-xs font-semibold">{formatTime(recipe.prepTimeMinutes)}</span>
-            </div>
-            <div className="flex flex-col items-center">
-              <span className="text-2xl text-amber-500 mb-1">💰</span>
-              <span className="text-xs font-semibold">{formatCOP(cost.costPerServingCOP)}</span>
-            </div>
-            <div className="flex flex-col items-center">
-              <span className="text-2xl text-orange-500 mb-1">🔥</span>
-              <span className="text-xs font-semibold">{formatKcal(nutrition.kcalPerServing)}</span>
-            </div>
-          </div>
-
-          {/* Horizontal Ingredients */}
-          <div className="mb-8">
-            <h2 className="text-lg font-bold mb-4">Ingredientes</h2>
-            <div className="flex overflow-x-auto gap-4 pb-2 snap-x -mx-5 px-5" style={{ scrollbarWidth: 'none' }}>
-              {ingredientGroups.map((g) => (
-                <div key={g.ingredientId} className="flex flex-col items-center min-w-[70px] snap-start">
-                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-2 flex-shrink-0 
-                    ${g.isAvailable ? 'bg-orange-50 border border-orange-100' : 'bg-gray-100 border border-gray-200 opacity-60 relative'}`}>
-                    <span className="text-2xl">{g.ingredient?.category === 'proteína' ? '🥩' : g.ingredient?.category === 'vegetal' ? '🥬' : g.ingredient?.category === 'fruta' ? '🍎' : '🍽️'}</span>
-                    {!g.isAvailable && !g.isPantry && (
-                      <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] font-bold border-2 border-white">
-                        +
-                      </span>
-                    )}
-                  </div>
-                  <span className={`text-[11px] text-center font-medium leading-tight ${!g.isAvailable && !g.isPantry ? 'text-gray-400' : 'text-gray-800'}`}>
-                    {g.ingredient?.name || g.ingredientId}
-                  </span>
-                  <span className="text-[10px] text-gray-500 mt-0.5">
-                    {g.quantity} {g.unit}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Instructions */}
-          <div className="mb-8">
-            <h2 className="text-lg font-bold mb-4">Instrucciones</h2>
-            <div className="flex flex-col gap-4">
-              {recipe.instructionsMd.split('\n').filter(Boolean).map((step, i) => (
-                <div key={i} className="flex gap-4">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center font-bold text-sm">
-                    {i + 1}
-                  </div>
-                  <p className="text-[14px] text-gray-600 leading-relaxed pt-1.5">
-                    {step.replace(/^\d+\.\s*/, '')}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Fixed Start Cooking Button (Floating within sheet context) */}
-          <button className="btn-primary w-full py-4 text-base shadow-lg shadow-orange-500/30 sticky bottom-4 z-20">
-            {missingCount > 0 ? 'Añadir al carrito 🛒' : 'Empezar a cocinar 👨‍🍳'}
+          <button type="button" className="detail-toolbar__button detail-toolbar__button--favorite" aria-label="Guardar">
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M12 20.35l-1.2-1.08C6.54 15.42 3.75 12.9 3.75 9.82 3.75 7.3 5.72 5.35 8.22 5.35c1.41 0 2.76.66 3.63 1.7.87-1.04 2.22-1.7 3.63-1.7 2.5 0 4.47 1.95 4.47 4.47 0 3.08-2.79 5.6-7.05 9.45L12 20.35z" />
+            </svg>
           </button>
         </div>
+
+        {familyVariants.length > 1 ? (
+          <nav className="recipe-variant-dots" aria-label={`Variantes de ${recipe.familyLabel ?? recipe.title}`}>
+            {familyVariants.map((variant, index) => {
+              const isActive = variant.slug === recipe.slug
+
+              return (
+                <Link
+                  key={variant.id}
+                  href={getRecipeDetailHref(variant.slug)}
+                  className={`recipe-variant-dot ${isActive ? 'recipe-variant-dot--active' : ''}`}
+                  aria-label={`${index + 1}. ${variant.title}`}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={getRecipeVariationDisplayLabel(variant)}
+                >
+                  {index + 1}
+                </Link>
+              )
+            })}
+          </nav>
+        ) : null}
       </div>
+
+      <section className="detail-panel">
+        <header className="detail-summary-header">
+          <h1 className="detail-summary-title">
+            {recipe.title}
+          </h1>
+        </header>
+
+        <section className="detail-hero-stats">
+          <div className="detail-stat-grid detail-stat-grid--hero">
+            <div className="detail-stat">
+              <span className="detail-stat__icon" aria-hidden="true">⏱</span>
+              <span className="detail-stat__eyebrow">Tiempo</span>
+              <span className="detail-stat__value">{formatTime(recipe.prepTimeMinutes)}</span>
+            </div>
+            <div className="detail-stat">
+              <span className="detail-stat__icon" aria-hidden="true">💸</span>
+              <span className="detail-stat__eyebrow">Costo</span>
+              <span className="detail-stat__value">{formatCOP(cost.costPerServingCOP)}</span>
+            </div>
+            <div className="detail-stat">
+              <span className="detail-stat__icon" aria-hidden="true">🔥</span>
+              <span className="detail-stat__eyebrow">Calorías</span>
+              <span className="detail-stat__value">{formatKcal(nutrition.kcalPerServing)}</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="detail-content-section" id="recipe-content">
+          <div className="detail-divider-title">
+            <h2 className="detail-section-title">Nutrición</h2>
+            <div className="detail-divider-title__line" />
+          </div>
+
+          <div className="nutrition-grid">
+            <div className="nutrition-card">
+              <span className="nutrition-card__label">Proteína</span>
+              <span className="nutrition-card__value">{Math.round(nutrition.proteinPerServing)}g</span>
+            </div>
+            <div className="nutrition-card">
+              <span className="nutrition-card__label">Grasa</span>
+              <span className="nutrition-card__value">{Math.round(nutrition.fatPerServing)}g</span>
+            </div>
+            <div className="nutrition-card">
+              <span className="nutrition-card__label">Carbo</span>
+              <span className="nutrition-card__value">{Math.round(nutrition.carbsPerServing)}g</span>
+            </div>
+            <div className="nutrition-card">
+              <span className="nutrition-card__label">Calorías</span>
+              <span className="nutrition-card__value">{Math.round(nutrition.kcalPerServing)}</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="detail-content-section">
+          <div className="detail-divider-title">
+            <h2 className="detail-section-title">Ingredientes</h2>
+            <div className="detail-divider-title__line" />
+          </div>
+
+          <ul className="ingredient-bullet-list">
+            {visibleIngredientGroups.map((group) => {
+              const label = group.ingredient?.name ?? group.ingredientId
+
+              return (
+                <li
+                  key={group.ingredientId}
+                  className="ingredient-bullet-list__item"
+                >
+                  <span className="ingredient-bullet-list__name">{label}</span>
+                  <span className="ingredient-bullet-list__meta">
+                    {' '}· {group.quantity} {group.unit}{group.isOptional ? ' opcional' : ''}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+
+        </section>
+
+        <section className="detail-content-section" id="recipe-steps">
+          <div className="detail-divider-title">
+            <h2 className="detail-section-title">Instrucciones</h2>
+            <div className="detail-divider-title__line" />
+          </div>
+
+          <div className="instruction-list">
+            {recipe.instructionsMd.split('\n').filter(Boolean).map((step, index) => (
+              <div key={index} className="instruction-step">
+                <div className="instruction-step__number">{index + 1}</div>
+                <div className="instruction-step__content">
+                  <p className="instruction-step__copy">{step.replace(/^\d+\.\s*/, '')}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {recipe.upgradeTips && recipe.upgradeTips.length > 0 ? (
+          <section className="detail-content-section">
+            <div className="detail-divider-title">
+              <h2 className="detail-section-title">Para que quede más rico</h2>
+              <div className="detail-divider-title__line" />
+            </div>
+
+            <p className="upgrade-summary-copy">
+              {formatUpgradeSummary(recipe.upgradeTips)}
+            </p>
+          </section>
+        ) : null}
+
+        <div className="recipe-detail-actions">
+          <button
+            type="button"
+            onClick={handleAddIngredientsToList}
+            className="btn-primary ingredient-list-action"
+            disabled={shoppingIngredientIds.length === 0}
+          >
+            <svg
+              className="recipe-action-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M8 6h13" />
+              <path d="M8 12h13" />
+              <path d="M8 18h13" />
+              <path d="M3 6h.01" />
+              <path d="M3 12h.01" />
+              <path d="M3 18h.01" />
+            </svg>
+            Añadir a mi lista
+          </button>
+          <a
+            href={tiktokPreparationsHref}
+            className="recipe-preparation-link"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Ver preparaciones de ${recipe.title} en TikTok`}
+          >
+            <svg
+              className="recipe-action-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M10 8.75v6.5L15.5 12 10 8.75z" />
+            </svg>
+            Ver preparaciones
+          </a>
+        </div>
+      </section>
     </main>
   )
 }
 
 export default function RecetaDetailPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-gray-50"><div className="text-xl">🍳 Preparando...</div></div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-gray-50"><div className="text-xl">🍳 Preparando receta...</div></div>}>
       <RecetaDetailContent />
     </Suspense>
   )

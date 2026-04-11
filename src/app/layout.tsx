@@ -1,39 +1,41 @@
-import type { Metadata, Viewport } from "next";
-import "./globals.css";
-import { BottomNav } from "@/components/layout/BottomNav";
+import type { Metadata, Viewport } from 'next'
+import { Plus_Jakarta_Sans } from 'next/font/google'
+import './globals.css'
+import { BottomNav } from '@/components/layout/BottomNav'
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  variable: '--font-app',
+})
 
 export const metadata: Metadata = {
-  title: "Nevera Fácil — ¿Qué puedes comer hoy?",
+  title: 'Come de una — ¿Qué quieres comer hoy?',
   description:
-    "Marca lo que tienes en tu nevera y te decimos qué puedes cocinar. Recetas rápidas, baratas y saludables.",
-  keywords: ["recetas", "nevera", "cocina fácil", "Colombia", "ingredientes"],
-};
+    'Marca lo que tienes en casa y Come de una te sugiere recetas rápidas, baratas y saludables.',
+  keywords: ['recetas', 'cocina fácil', 'Colombia', 'ingredientes', 'come de una'],
+}
 
 export const viewport: Viewport = {
-  width: "device-width",
+  width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
-  viewportFit: "cover",
-};
+  viewportFit: 'cover',
+  themeColor: '#F9F9F9',
+}
 
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode;
+  children: React.ReactNode
 }>) {
   return (
-    <html lang="es">
-      <head>
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
-        <meta name="theme-color" content="#FAFAF8" />
-      </head>
+    <html lang="es" className={plusJakarta.variable}>
       <body className="antialiased">
-        {children}
-        <BottomNav />
+        <div className="app-shell">
+          <div className="app-shell__content">{children}</div>
+          <BottomNav />
+        </div>
       </body>
     </html>
-  );
+  )
 }

@@ -4,6 +4,7 @@ import type { MatchedRecipe, MatchCategory, MatchResult, MatchInput } from '@/ty
 import { calculateRecipeCost } from './cost'
 import { calculateNutrition } from './nutrition'
 import { SCORE_WEIGHTS, NORMALIZATION } from '@/lib/utils/constants'
+import { selectBestMatchedRecipeFamilyEntries } from '@/lib/recipes/editorial'
 
 /**
  * Motor de matching principal.
@@ -25,7 +26,15 @@ export function matchRecipes(
 
   for (const recipe of recipes) {
     // Filtrar por tipo de comida si se especificó
-    if (input.mealType && recipe.mealType !== input.mealType) continue
+    if (input.mealType) {
+      if (input.mealType === 'soup') {
+        if (!/sopa|crema|caldo|sancocho/i.test(recipe.title)) continue
+      } else if (input.mealType === 'salad') {
+        if (!/ensalada/i.test(recipe.title)) continue
+      } else if (recipe.mealType !== input.mealType) {
+        continue
+      }
+    }
     if (!recipe.isPublished) continue
 
     const { matched, missing, category } = classifyRecipe(recipe, selectedSet, ingredientMap)
@@ -60,13 +69,23 @@ export function matchRecipes(
   // Ordenar por score descendente
   allMatched.sort((a, b) => b.score - a.score)
 
+  const familyRepresentatives = selectBestMatchedRecipeFamilyEntries(allMatched)
+
   // Clasificar en grupos
-  const ready = allMatched.filter((m) => m.category === 'ready')
-  const almost = allMatched.filter((m) => m.category === 'almost')
+  const ready = familyRepresentatives
+    .filter((m) => m.category === 'ready')
+    .sort((a, b) => b.score - a.score)
+  const almost = familyRepresentatives
+    .filter((m) => m.category === 'almost')
+    .sort((a, b) => b.score - a.score)
 
   // Top 5 más baratas y más rápidas (de todas las que puede hacer o casi)
-  const cheapest = [...allMatched].sort((a, b) => a.costPerServingCOP - b.costPerServingCOP).slice(0, 5)
-  const fastest = [...allMatched].sort((a, b) => a.recipe.prepTimeMinutes - b.recipe.prepTimeMinutes).slice(0, 5)
+  const cheapest = [...familyRepresentatives]
+    .sort((a, b) => a.costPerServingCOP - b.costPerServingCOP)
+    .slice(0, 5)
+  const fastest = [...familyRepresentatives]
+    .sort((a, b) => a.recipe.prepTimeMinutes - b.recipe.prepTimeMinutes)
+    .slice(0, 5)
 
   return { ready, almost, cheapest, fastest }
 }
