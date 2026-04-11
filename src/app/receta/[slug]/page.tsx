@@ -1,11 +1,13 @@
 'use client'
 
-import { Suspense, useMemo } from 'react'
+import { Suspense, useMemo, useRef, type TouchEvent } from 'react'
+import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { getRecipeBySlug } from '@/lib/data/seed-recipes'
+import { getPublishedRecipes, getRecipeBySlug } from '@/lib/data/seed-recipes'
 import { getIngredientById, getIngredientMap } from '@/lib/data/seed-ingredients'
 import { calculateRecipeCost } from '@/lib/engines/cost'
 import { calculateNutrition } from '@/lib/engines/nutrition'
+import { getRecipeFamilyVariants, getRecipeVariationDisplayLabel } from '@/lib/recipes/editorial'
 import { formatCOP, formatKcal, formatTime } from '@/lib/utils/format'
 
 function formatUpgradeFragment(value: string): string {
@@ -35,6 +37,13 @@ function RecetaDetailContent() {
 
   const recipe = useMemo(() => getRecipeBySlug(slug), [slug])
   const ingredientMap = useMemo(() => getIngredientMap(), [])
+  const publishedRecipes = useMemo(() => getPublishedRecipes(), [])
+  const familyVariants = useMemo(() => (
+    recipe ? getRecipeFamilyVariants(recipe, publishedRecipes) : []
+  ), [publishedRecipes, recipe])
+  const detailQuery = searchParams.toString()
+  const swipeStartX = useRef<number | null>(null)
+  const swipeStartY = useRef<number | null>(null)
 
   if (!recipe) {
     return (
@@ -55,7 +64,47 @@ function RecetaDetailContent() {
 
   const cost = calculateRecipeCost(recipe, ingredientMap)
   const nutrition = calculateNutrition(recipe, ingredientMap)
-  const detailQuery = searchParams.toString()
+
+  const getRecipeDetailHref = (variantSlug: string): string => (
+    `/receta/${variantSlug}${detailQuery ? `?${detailQuery}` : ''}`
+  )
+  const tiktokPreparationsHref = `https://www.tiktok.com/search?q=${encodeURIComponent(`${recipe.title} receta`)}`
+
+  const navigateToVariantOffset = (offset: number) => {
+    if (familyVariants.length <= 1) return
+
+    const activeVariantIndex = familyVariants.findIndex((variant) => variant.slug === recipe.slug)
+    const currentIndex = activeVariantIndex >= 0 ? activeVariantIndex : 0
+    const nextIndex = (currentIndex + offset + familyVariants.length) % familyVariants.length
+    const nextVariant = familyVariants[nextIndex]
+
+    if (!nextVariant || nextVariant.slug === recipe.slug) return
+
+    router.push(getRecipeDetailHref(nextVariant.slug))
+  }
+
+  const handleVariantTouchStart = (event: TouchEvent<HTMLElement>) => {
+    if (familyVariants.length <= 1) return
+
+    const touch = event.touches[0]
+    swipeStartX.current = touch.clientX
+    swipeStartY.current = touch.clientY
+  }
+
+  const handleVariantTouchEnd = (event: TouchEvent<HTMLElement>) => {
+    if (familyVariants.length <= 1 || swipeStartX.current === null || swipeStartY.current === null) return
+
+    const touch = event.changedTouches[0]
+    const deltaX = touch.clientX - swipeStartX.current
+    const deltaY = touch.clientY - swipeStartY.current
+
+    swipeStartX.current = null
+    swipeStartY.current = null
+
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return
+
+    navigateToVariantOffset(deltaX > 0 ? 1 : -1)
+  }
 
   const ingredientGroups = recipe.ingredients.map((item) => {
     const ingredient = getIngredientById(item.ingredientId)
@@ -83,7 +132,11 @@ function RecetaDetailContent() {
   }
 
   return (
-    <main className="detail-page">
+    <main
+      className="detail-page"
+      onTouchStart={handleVariantTouchStart}
+      onTouchEnd={handleVariantTouchEnd}
+    >
       <div className="detail-hero">
         <img
           src={recipe.imageUrl}
@@ -120,6 +173,27 @@ function RecetaDetailContent() {
             </svg>
           </button>
         </div>
+
+        {familyVariants.length > 1 ? (
+          <nav className="recipe-variant-dots" aria-label={`Variantes de ${recipe.familyLabel ?? recipe.title}`}>
+            {familyVariants.map((variant, index) => {
+              const isActive = variant.slug === recipe.slug
+
+              return (
+                <Link
+                  key={variant.id}
+                  href={getRecipeDetailHref(variant.slug)}
+                  className={`recipe-variant-dot ${isActive ? 'recipe-variant-dot--active' : ''}`}
+                  aria-label={`${index + 1}. ${variant.title}`}
+                  aria-current={isActive ? 'page' : undefined}
+                  title={getRecipeVariationDisplayLabel(variant)}
+                >
+                  {index + 1}
+                </Link>
+              )
+            })}
+          </nav>
+        ) : null}
       </div>
 
       <section className="detail-panel">
@@ -232,14 +306,55 @@ function RecetaDetailContent() {
           </section>
         ) : null}
 
-        <button
-          type="button"
-          onClick={handleAddIngredientsToList}
-          className="btn-primary ingredient-list-action"
-          disabled={shoppingIngredientIds.length === 0}
-        >
-          Añadir a mi lista
-        </button>
+        <div className="recipe-detail-actions">
+          <button
+            type="button"
+            onClick={handleAddIngredientsToList}
+            className="btn-primary ingredient-list-action"
+            disabled={shoppingIngredientIds.length === 0}
+          >
+            <svg
+              className="recipe-action-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M8 6h13" />
+              <path d="M8 12h13" />
+              <path d="M8 18h13" />
+              <path d="M3 6h.01" />
+              <path d="M3 12h.01" />
+              <path d="M3 18h.01" />
+            </svg>
+            Añadir a mi lista
+          </button>
+          <a
+            href={tiktokPreparationsHref}
+            className="recipe-preparation-link"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Ver preparaciones de ${recipe.title} en TikTok`}
+          >
+            <svg
+              className="recipe-action-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M10 8.75v6.5L15.5 12 10 8.75z" />
+            </svg>
+            Ver preparaciones
+          </a>
+        </div>
       </section>
     </main>
   )

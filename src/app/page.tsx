@@ -10,7 +10,7 @@ import { getPublishedRecipes } from '@/lib/data/seed-recipes'
 import { getIngredientMap } from '@/lib/data/seed-ingredients'
 import { calculateRecipeCost } from '@/lib/engines/cost'
 import { calculateNutrition } from '@/lib/engines/nutrition'
-import { dedupeRecipesByFamily, selectHomePreviewRecipes } from '@/lib/recipes/editorial'
+import { dedupeRecipesByFamily, getDailyRecipeRotationKey, selectHomePreviewRecipes } from '@/lib/recipes/editorial'
 import { MEAL_TYPE_LABELS, PRIORITY_EMOJI, PRIORITY_LABELS } from '@/lib/utils/constants'
 import { formatCOP, formatKcal, formatTime } from '@/lib/utils/format'
 
@@ -56,8 +56,10 @@ export default function HomePage() {
   const recipeLoadMoreRef = useRef<HTMLDivElement>(null)
   const publishedRecipes = useMemo(() => getPublishedRecipes(), [])
   const ingredientMap = useMemo(() => getIngredientMap(), [])
+  const recipeRotationKey = useMemo(() => getDailyRecipeRotationKey(), [])
   const normalizedSearch = search.trim().toLowerCase()
   const shouldShowSearch = isSearchOpen || search.length > 0
+  const shouldRotateRecipeFamilies = normalizedSearch.length === 0 && selectedPriorities.length === 0
 
   useEffect(() => {
     if (!isSearchOpen) return
@@ -83,7 +85,7 @@ export default function HomePage() {
 
   const homeCategoryCounts = useMemo(() => {
     const counts: Record<'popular' | MealType, number> = {
-      popular: homeRecipes.length,
+      popular: dedupeRecipesByFamily(homeRecipes).length,
       breakfast: 0,
       lunch: 0,
       dinner: 0,
@@ -91,7 +93,9 @@ export default function HomePage() {
     }
 
     ;(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).forEach((mealType) => {
-      counts[mealType] = homeRecipes.filter((recipe) => recipe.mealType === mealType).length
+      counts[mealType] = dedupeRecipesByFamily(
+        homeRecipes.filter((recipe) => recipe.mealType === mealType)
+      ).length
     })
 
     return counts
@@ -119,7 +123,11 @@ export default function HomePage() {
   ), [homeRecipePool])
 
   const visibleRecipes = useMemo(() => (
-    selectHomePreviewRecipes(homeRecipePool, visibleRecipeCount).map((recipe) => {
+    selectHomePreviewRecipes(
+      homeRecipePool,
+      visibleRecipeCount,
+      shouldRotateRecipeFamilies ? { rotationKey: recipeRotationKey } : {},
+    ).map((recipe) => {
       const cost = calculateRecipeCost(recipe, ingredientMap)
       const nutrition = calculateNutrition(recipe, ingredientMap)
       const featurePriority = getHomePriorityTag(recipe.priorityTags)
@@ -146,7 +154,7 @@ export default function HomePage() {
         },
       }
     })
-  ), [homeRecipePool, ingredientMap, visibleRecipeCount])
+  ), [homeRecipePool, ingredientMap, recipeRotationKey, shouldRotateRecipeFamilies, visibleRecipeCount])
 
   const hasMoreRecipes = visibleRecipes.length < availableRecipeCount
 

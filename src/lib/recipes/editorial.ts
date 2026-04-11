@@ -6,8 +6,17 @@ type FamilySuggestion = {
   familyLabel: string
 }
 
+type FamilyDedupeOptions = {
+  rotationKey?: string
+}
+
 const HOME_MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
 const UPGRADE_KINDS: RecipeUpgradeKind[] = ['budget', 'nutritious']
+const MATCH_CATEGORY_ORDER = {
+  ready: 0,
+  almost: 1,
+  missing: 2,
+} satisfies Record<MatchedRecipe['category'], number>
 
 function normalizeTitle(value: string): string {
   return value
@@ -71,7 +80,60 @@ export function getRecipeFamilyKey(recipe: Recipe): string {
   return recipe.familyId ?? recipe.id
 }
 
-export function dedupeRecipeFamilyEntries<T extends { recipe: Recipe }>(entries: T[]): T[] {
+function hashString(value: string): number {
+  let hash = 0
+
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash * 31 + value.charCodeAt(index)) >>> 0
+  }
+
+  return hash
+}
+
+function getRotatedFamilyIndex(familyKey: string, length: number, rotationKey?: string): number {
+  if (!rotationKey || length <= 1) return 0
+  return hashString(`${rotationKey}:${familyKey}`) % length
+}
+
+function compareMatchedRecipeFamilyCandidate(a: MatchedRecipe, b: MatchedRecipe): number {
+  return MATCH_CATEGORY_ORDER[a.category] - MATCH_CATEGORY_ORDER[b.category] ||
+    b.score - a.score ||
+    a.missingIngredients.length - b.missingIngredients.length ||
+    a.recipe.prepTimeMinutes - b.recipe.prepTimeMinutes ||
+    a.costPerServingCOP - b.costPerServingCOP ||
+    a.recipe.id.localeCompare(b.recipe.id)
+}
+
+export function getDailyRecipeRotationKey(now = new Date()): string {
+  return now.toISOString().slice(0, 10)
+}
+
+export function dedupeRecipeFamilyEntries<T extends { recipe: Recipe }>(
+  entries: T[],
+  options: FamilyDedupeOptions = {},
+): T[] {
+  if (options.rotationKey) {
+    const familyOrder: string[] = []
+    const families = new Map<string, T[]>()
+
+    entries.forEach((entry) => {
+      const familyKey = getRecipeFamilyKey(entry.recipe)
+
+      if (!families.has(familyKey)) {
+        families.set(familyKey, [])
+        familyOrder.push(familyKey)
+      }
+
+      families.get(familyKey)?.push(entry)
+    })
+
+    return familyOrder.map((familyKey) => {
+      const familyEntries = families.get(familyKey) ?? []
+      const selectedIndex = getRotatedFamilyIndex(familyKey, familyEntries.length, options.rotationKey)
+      return familyEntries[selectedIndex]
+    }).filter((entry): entry is T => Boolean(entry))
+  }
+
   const seen = new Set<string>()
 
   return entries.filter((entry) => {
@@ -83,16 +145,47 @@ export function dedupeRecipeFamilyEntries<T extends { recipe: Recipe }>(entries:
   })
 }
 
-export function dedupeRecipesByFamily(recipes: Recipe[]): Recipe[] {
-  return dedupeRecipeFamilyEntries(recipes.map((recipe) => ({ recipe }))).map((entry) => entry.recipe)
+export function dedupeRecipesByFamily(recipes: Recipe[], options: FamilyDedupeOptions = {}): Recipe[] {
+  return dedupeRecipeFamilyEntries(recipes.map((recipe) => ({ recipe })), options).map((entry) => entry.recipe)
 }
 
 export function dedupeMatchedRecipesByFamily(matches: MatchedRecipe[]): MatchedRecipe[] {
   return dedupeRecipeFamilyEntries(matches)
 }
 
-export function selectHomePreviewRecipes(recipes: Recipe[], limit = 3): Recipe[] {
-  const dedupedRecipes = dedupeRecipesByFamily(recipes)
+export function selectBestMatchedRecipeFamilyEntries(matches: MatchedRecipe[]): MatchedRecipe[] {
+  const sortedMatches = [...matches].sort(compareMatchedRecipeFamilyCandidate)
+
+  return dedupeMatchedRecipesByFamily(sortedMatches)
+}
+
+export function getRecipeFamilyVariants(recipe: Recipe, recipes: Recipe[]): Recipe[] {
+  if (!recipe.familyId) return [recipe]
+
+  const variants = recipes.filter((candidate) => (
+    candidate.familyId === recipe.familyId &&
+    candidate.mealType === recipe.mealType &&
+    (candidate.isPublished || candidate.id === recipe.id)
+  ))
+
+  return variants.length > 0 ? variants : [recipe]
+}
+
+export function getRecipeVariationDisplayLabel(recipe: Recipe): string {
+  const label = recipe.variationLabel ?? recipe.title
+
+  return label
+    .replace(/^Versión\s+/i, '')
+    .replace(/^(?:con|de)\s+/i, '')
+    .replace(/^./u, (match) => match.toLocaleUpperCase('es-CO'))
+}
+
+export function selectHomePreviewRecipes(
+  recipes: Recipe[],
+  limit = 3,
+  options: FamilyDedupeOptions = {},
+): Recipe[] {
+  const dedupedRecipes = dedupeRecipesByFamily(recipes, options)
   const buckets = new Map<MealType, Recipe[]>()
 
   HOME_MEAL_ORDER.forEach((mealType) => {

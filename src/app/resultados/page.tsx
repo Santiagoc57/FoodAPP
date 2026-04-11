@@ -9,7 +9,7 @@ import { calculateRecipeCost } from '@/lib/engines/cost'
 import { calculateNutrition } from '@/lib/engines/nutrition'
 import { getPublishedRecipes } from '@/lib/data/seed-recipes'
 import { getIngredientMap } from '@/lib/data/seed-ingredients'
-import { dedupeRecipeFamilyEntries } from '@/lib/recipes/editorial'
+import { dedupeRecipeFamilyEntries, dedupeRecipesByFamily, getDailyRecipeRotationKey } from '@/lib/recipes/editorial'
 import { RecipeCard } from '@/components/recipe/RecipeCard'
 import { MEAL_TYPE_LABELS, PRIORITY_LABELS } from '@/lib/utils/constants'
 import type { MealType, PriorityTag } from '@/types/recipe'
@@ -45,6 +45,7 @@ function ResultadosContent() {
   const ingredientIds = (searchParams.get('ingredients') || '').split(',').filter(Boolean)
   const ingredientMap = useMemo(() => getIngredientMap(), [])
   const publishedRecipes = useMemo(() => getPublishedRecipes(), [])
+  const recipeRotationKey = useMemo(() => getDailyRecipeRotationKey(), [])
   const isBrowseMode = ingredientIds.length === 0
 
   const results = useMemo(() => {
@@ -85,7 +86,10 @@ function ResultadosContent() {
       ))
       : scopedRecipes
 
-    return dedupeRecipeFamilyEntries(orderedRecipes).map((item) => ({
+    return dedupeRecipeFamilyEntries(
+      orderedRecipes,
+      priorities.length === 0 ? { rotationKey: recipeRotationKey } : {},
+    ).map((item) => ({
       recipe: item.recipe,
       category: 'ready' as const,
       score: item.priorityHits,
@@ -100,7 +104,7 @@ function ResultadosContent() {
       fatPerServing: item.nutrition.fatPerServing,
       satietyLabel: item.nutrition.satietyLabel,
     }))
-  }, [ingredientMap, meal, priorities, publishedRecipes])
+  }, [ingredientMap, meal, priorities, publishedRecipes, recipeRotationKey])
 
   const totalResults = isBrowseMode
     ? browseRecipes.length
@@ -126,10 +130,12 @@ function ResultadosContent() {
         priorities.length === 0 || priorities.some((priority) => recipe.priorityTags.includes(priority))
       ))
 
-      counts.popular = filteredBrowseRecipes.length
+      counts.popular = dedupeRecipesByFamily(filteredBrowseRecipes).length
 
       ;(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).forEach((mealType) => {
-        counts[mealType] = filteredBrowseRecipes.filter((recipe) => recipe.mealType === mealType).length
+        counts[mealType] = dedupeRecipesByFamily(
+          filteredBrowseRecipes.filter((recipe) => recipe.mealType === mealType)
+        ).length
       })
 
       return counts

@@ -65,36 +65,46 @@ Lista refinada: 30 desayunos, sin duplicar variantes obvias de yogur, tortilla, 
 
 Lista refinada: 30 almuerzos, quitando duplicados por cambio mínimo de proteína o relleno.
 
-1. Arroz con huevo. Base: arroz, huevo. Prioridades: barato, rápido. Mejora: añade tomate y cebolla.
-2. Arroz con atún. Base: arroz, atún. Prioridades: rápido, nutritivo. Mejora: agrega limón y cebolla.
-3. Arroz con pollo básico. Base: arroz, pollo. Prioridades: barato, llenador. Mejora: agrega zanahoria y cilantro.
-4. Arroz con frijoles y plátano. Base: arroz, frijoles, plátano. Prioridades: barato, nutritivo, llenador. Mejora: añade aguacate.
-5. Bowl de arroz con proteína y aguacate. Base: arroz, huevo, pollo o atún, aguacate. Prioridades: rápido, llenador. Mejora: añade tomate.
-6. Pasta con mantequilla y queso. Base: pasta, mantequilla, queso. Prioridades: barato, llenador. Mejora: agrega tomate.
-7. Pasta con tomate y queso. Base: pasta, tomate, queso. Prioridades: barato. Mejora: añade ajo.
-8. Pasta con pollo. Base: pasta, pollo. Prioridades: llenador, nutritivo. Mejora: añade ajo y pimentón.
-9. Pasta con atún. Base: pasta, atún. Prioridades: rápido, nutritivo. Mejora: agrega tomate y limón.
-10. Pasta con carne y salsa de tomate. Base: pasta, carne de res, salsa de tomate. Prioridades: llenador. Mejora: añade queso.
-11. Wrap de pollo. Base: tortilla, pollo. Prioridades: rápido, llenador. Mejora: añade aguacate.
-12. Wrap de atún. Base: tortilla, atún. Prioridades: rápido, nutritivo. Mejora: añade lechuga y tomate.
-13. Tortilla rellena de carne o pollo. Base: tortilla, carne de res o pollo, queso. Prioridades: llenador. Mejora: añade cebolla salteada.
-14. Frijoles con arroz. Base: frijoles, arroz. Prioridades: barato, llenador, nutritivo. Mejora: añade aguacate.
-15. Frijoles con carne molida. Base: frijoles, carne de res. Prioridades: llenador, nutritivo. Mejora: acompaña con arroz.
-16. Papa con salchicha. Base: papa, salchicha. Prioridades: barato, llenador. Mejora: añade cebolla y salsa de tomate.
-17. Papa criolla con pollo. Base: papa criolla, pollo. Prioridades: llenador. Mejora: agrega pimentón.
-18. Yuca con huevo. Base: yuca, huevo. Prioridades: barato, llenador. Mejora: añade hogao simple.
-19. Yuca con queso y hogao. Base: yuca, queso, tomate, cebolla. Prioridades: barato, llenador. Mejora: añade aguacate.
-20. Plátano con queso. Base: plátano, queso. Prioridades: barato, llenador. Mejora: añade huevo.
-21. Carne con arroz. Base: carne de res, arroz. Prioridades: llenador. Mejora: añade tomate y cebolla.
-22. Carne con papa. Base: carne de res, papa. Prioridades: llenador. Mejora: agrega pimentón.
-23. Carne con cebolla y tomate. Base: carne de res, cebolla, tomate. Prioridades: nutritivo. Mejora: acompaña con arroz.
-24. Pollo salteado con pimentón. Base: pollo, pimentón. Prioridades: nutritivo. Mejora: acompaña con arroz.
-25. Pollo con papa y ensalada. Base: pollo, papa, lechuga. Prioridades: nutritivo, llenador. Mejora: añade tomate y aguacate.
-26. Pollo con ahuyama y arroz. Base: pollo, ahuyama, arroz. Prioridades: nutritivo, llenador. Mejora: añade cilantro.
-27. Ensalada de pollo con aguacate. Base: pollo, lechuga, aguacate. Prioridades: nutritivo. Mejora: añade tomate y pepino.
-28. Ensalada de atún con tomate y pepino. Base: atún, tomate, pepino. Prioridades: rápido, nutritivo. Mejora: añade aguacate.
-29. Bowl paisa sencillo. Base: arroz, frijoles, huevo, plátano. Prioridades: llenador. Mejora: añade aguacate.
-30. Calentado de arroz y frijoles. Base: arroz, frijoles. Prioridades: barato, llenador. Mejora: añade huevo o aguacate.
+Fríjoles con arroz y plátano. Base: fríjoles, arroz, plátano. Prioridades: barato, nutritivo, llenador. Mejora: añade aguacate.
+Lentejas con arroz. Base: lentejas, arroz. Prioridades: barato, nutritivo, llenador. Mejora: agrega zanahoria y cilantro.
+Sudado de pollo con papa. Base: pollo, papa, tomate, cebolla. Prioridades: nutritivo, llenador. Mejora: añade arroz blanco.
+Carne molida con arroz y tajadas. Base: carne molida, arroz, plátano maduro. Prioridades: barato, llenador. Mejora: agrega huevo frito.
+Bistec en hogao con arroz. Base: carne de res, tomate, cebolla, arroz. Prioridades: llenador, casero. Mejora: añade papa cocida o ensalada.
+Pollo guisado con arroz. Base: pollo, tomate, cebolla, arroz. Prioridades: nutritivo, llenador. Mejora: agrega papa o zanahoria.
+Arroz con pollo casero. Base: arroz, pollo. Prioridades: llenador, rendidor. Mejora: añade zanahoria y cilantro.
+Arroz con huevo y tajadas. Base: arroz, huevo, plátano maduro. Prioridades: barato, rápido, llenador. Mejora: agrega aguacate.
+Sancocho de pollo. Base: pollo, papa, yuca, plátano, agua. Prioridades: llenador, casero, nutritivo. Mejora: añade mazorca y cilantro.
+Costilla sudada con papa. Base: costilla, papa, tomate, cebolla. Prioridades: llenador, casero. Mejora: acompaña con arroz.
+Hígado encebollado con arroz. Base: hígado, cebolla, arroz. Prioridades: barato, nutritivo. Mejora: añade tomate y limón.
+Papa guisada con carne. Base: papa, carne de res, tomate, cebolla. Prioridades: barato, llenador. Mejora: agrega arroz blanco.
+Yuca con hogao y huevo. Base: yuca, tomate, cebolla, huevo. Prioridades: barato, llenador. Mejora: añade queso o aguacate.
+Arroz con atún y tomate. Base: arroz, atún, tomate. Prioridades: rápido, nutritivo. Mejora: agrega limón y cebolla.
+Bowl paisa casero con arroz, fríjoles, huevo y plátano. Base: arroz, fríjoles, huevo, plátano. Prioridades: llenador, casero, nutritivo. Mejora: añade aguacate.
+Carne molida con papa y arroz. Base: carne molida, papa, arroz. Prioridades: barato, llenador. Mejora: añade tomate y cebolla.
+Pollo con papa y ensalada. Base: pollo, papa, lechuga. Prioridades: nutritivo, llenador. Mejora: agrega tomate y aguacate.
+Fríjoles con carne molida. Base: fríjoles, carne molida. Prioridades: nutritivo, llenador. Mejora: acompaña con arroz.
+Arroz con salchicha y tomate. Base: arroz, salchicha, tomate. Prioridades: barato, rápido, llenador. Mejora: añade cebolla.
+Pasta con pollo. Base: pasta, pollo. Prioridades: llenador, nutritivo. Mejora: añade ajo y pimentón.
+Pasta con carne y salsa de tomate. Base: pasta, carne de res, salsa de tomate. Prioridades: llenador, rendidor. Mejora: añade queso.
+Pasta con atún. Base: pasta, atún. Prioridades: rápido, nutritivo. Mejora: agrega tomate y limón.
+Pasta con mantequilla y queso. Base: pasta, mantequilla, queso. Prioridades: barato, llenador. Mejora: añade tomate.
+Arroz con pollo y verduras. Base: arroz, pollo, zanahoria, arveja. Prioridades: nutritivo, rendidor. Mejora: añade cilantro.
+Arroz con carne desmechada. Base: arroz, carne de res. Prioridades: llenador, casero. Mejora: añade hogao.
+Papa con salchicha. Base: papa, salchicha. Prioridades: barato, llenador. Mejora: añade cebolla y salsa de tomate.
+Papa criolla con pollo. Base: papa criolla, pollo. Prioridades: llenador, casero. Mejora: agrega pimentón.
+Yuca con queso y hogao. Base: yuca, queso, tomate, cebolla. Prioridades: barato, llenador. Mejora: añade aguacate.
+Plátano con queso y huevo. Base: plátano, queso, huevo. Prioridades: barato, llenador. Mejora: añade hogao.
+Carne con arroz. Base: carne de res, arroz. Prioridades: llenador, casero. Mejora: añade tomate y cebolla.
+Carne con papa. Base: carne de res, papa. Prioridades: llenador, casero. Mejora: agrega pimentón.
+Carne con cebolla y tomate. Base: carne de res, cebolla, tomate. Prioridades: nutritivo, casero. Mejora: acompaña con arroz.
+Pollo salteado con pimentón. Base: pollo, pimentón. Prioridades: nutritivo, rápido. Mejora: acompaña con arroz.
+Pollo con ahuyama y arroz. Base: pollo, ahuyama, arroz. Prioridades: nutritivo, llenador. Mejora: añade cilantro.
+Arroz con huevo. Base: arroz, huevo. Prioridades: barato, rápido. Mejora: añade tomate y cebolla.
+Arroz con fríjoles. Base: arroz, fríjoles. Prioridades: barato, nutritivo, llenador. Mejora: añade plátano maduro.
+Lentejas con papa. Base: lentejas, papa. Prioridades: barato, nutritivo, llenador. Mejora: acompaña con arroz.
+Sopa de verduras con arroz aparte. Base: verduras, agua, arroz. Prioridades: nutritivo, barato. Mejora: añade pollo desmechado.
+Sudado de carne con papa. Base: carne de res, papa, tomate, cebolla. Prioridades: llenador, casero. Mejora: acompaña con arroz blanco.
+Calentado de arroz y fríjoles. Base: arroz, fríjoles. Prioridades: barato, llenador. Mejora: añade huevo o aguacate.
 
 ## Cenas
 
@@ -171,6 +181,134 @@ Nota editorial:
 28. Ensalada rápida de frutas. Base: manzana, banano, mango. Prioridades: nutritiva. Mejora: añade yogur.
 29. Mini wrap de proteína. Base: tortilla, pollo o atún. Prioridades: rápida. Mejora: añade tomate o lechuga.
 30. Chocolate con pan y queso. Base: chocolate, pan tajado, queso. Prioridades: antojable, llenador. Mejora: añade mantequilla.
+
+## Actualización aplicada en el seed activo
+
+Esta sección registra cambios ya sembrados en `src/lib/data/seed-recipes-d1-expanded.ts`, para que el banco editorial no quede desalineado con la app.
+
+### Familias y variantes visibles
+
+Se mantiene cada receta real en el seed cuando cambia preparación, ingredientes o tiempo, pero en pantalla se muestra una sola tarjeta por familia. En el detalle aparecen indicadores numerados de variantes (`1`, `2`, `3`) centrados abajo sobre la imagen principal, y el usuario puede cambiar de variante con toque o swipe horizontal.
+
+Ejemplo aplicado:
+
+- Familia: `Arroz con proteína`
+- Variantes publicadas de almuerzo: `Arroz con pollo`, `Arroz con atún`, `Arroz con huevo`
+- Regla: si el usuario tiene arroz + huevo, se prioriza `Arroz con huevo`; si tiene arroz + atún, se prioriza `Arroz con atún`; si tiene arroz + pollo, se prioriza `Arroz con pollo`.
+
+También se ajustaron familias en seed para:
+
+- `Avena sencilla`
+- `Pan con topping sencillo`
+- `Pasta sencilla`
+- `Bowl de arroz con proteína`
+
+Se dejaron fuera de publicación por ser demasiado mínimos o abstractos como receta principal:
+
+- `Café solo`
+- `Yogur solo`
+- `Cena paisa ligera`
+
+`Arroz con leche rápido` se movió editorialmente a snacks/onces, no como desayuno principal.
+
+### Estado de la depuración paisa
+
+La depuración de familias quedó aplicada en buena parte: el seed conserva variantes reales cuando cambia la preparación, pero la app no muestra todas como tarjetas separadas. Eso reduce repetición visible sin perder opciones útiles para matching, instrucciones e imágenes.
+
+La parte de agregar recetas más paisas quedó parcial. Ya existen en el seed activo:
+
+- `Caldo de costilla casero`
+- `Sopa de fideos`
+- `Caldo de papa con huevo`
+- `Frijoles con carne molida`
+
+Falta una pasada nueva para sembrar y documentar el paquete paisa completo. Pendientes recomendados:
+
+Desayunos:
+
+- Chocolate con arepa y queso
+- Calentado con fríjoles
+- Arroz con huevo y pan
+- Migas de arepa
+- Arepa con hogao y quesito
+- Parva con chocolate o café
+
+Almuerzos:
+
+- Lentejas con arroz
+- Sudado de pollo
+- Carne molida con arroz y tajadas
+- Fríjoles con plátano y arroz
+- Arroz con huevo y tajadas
+- Hígado encebollado
+- Bistec en hogao
+- Sopa de verduras con arroz aparte
+
+Cenas:
+
+- Aguapanela con queso
+- Arepa con hogao
+- Huevos con arroz recalentado
+- Tortilla de papa con arepa
+- Calentado pequeño
+
+Snacks y onces:
+
+- Mazamorra con panela
+- Arequipe con galletas
+- Panela con queso
+- Buñuelo
+- Almojábana
+- Pandebono
+- Parva surtida
+- Plátano maduro con queso
+
+Antes de sembrar este paquete, revisar ingredientes faltantes en `seed-ingredients.ts` y aplicar familias para no inflar tarjetas: `fam-arepa-base`, `fam-calentado`, `fam-bebida-caliente`, `fam-frijoles-base`, `fam-carne-base`, `fam-sopa-paisa` y una familia nueva tipo `fam-parva-onces` si se agregan varias parvas.
+
+### Sopas paisas caseras
+
+Se agregaron estas sopas nuevas al seed activo:
+
+1. Caldo de costilla casero. Base: costilla de res, papa, agua. Prioridades: llenador. Mejora: cilantro y cebolla larga.
+3. Sopa de tortilla. Base: tortilla, tomate, cebolla, agua. Prioridades: rápida, barata. Mejora: añade queso.
+4. Sopa de fideos. Base: pasta o fideos, agua. Prioridades: rápida, barata. Mejora: añade papa o zanahoria.
+5. Sopa de arroz. Base: arroz, agua. Prioridades: barata, llenadora. Mejora: añade zanahoria y cilantro.
+6. Sopa de menudencias. Base: menudencias de pollo, papa, agua. Prioridades: barata, llenadora. Mejora: añade zanahoria y cilantro.
+7. Crema de verduras casera. Base: ahuyama, zanahoria, papa, agua. Prioridades: barata, nutritiva. Mejora: añade crema de leche.
+8. Sopa de lentejas. Base: lentejas, agua. Prioridades: barata, nutritiva, llenadora. Mejora: añade papa o zanahoria.
+9. Sopa de fríjoles. Base: fríjoles cocidos, agua. Prioridades: barata, nutritiva, llenadora. Mejora: añade papa o cilantro.
+
+Ya estaban cubiertas o existían como equivalentes:
+
+- `Sopa de auyama` queda cubierta por `Crema rápida de ahuyama`.
+- `Sopa de papa con cilantro` queda cubierta por `Sopa de papa sencilla`.
+- `Caldo con huevo` queda cubierto por `Caldo de papa con huevo`.
+
+Se dejaron por fuera por ahora porque no cuadran tan bien con la pasada rápida/barata o piden más esfuerzo:
+
+- `Mondongo sencillo`
+- `Ajiaco antioqueño casero`
+- `Sancocho de carne`
+
+### Ensaladas caseras
+
+Se agregaron estas 15 ensaladas al seed activo:
+
+1. Ensalada de remolacha y zanahoria. Base: remolacha, zanahoria. Prioridades: barata, nutritiva. Mejora: añade limón.
+2. Ensalada de repollo y tomate. Base: repollo, tomate. Prioridades: rápida, barata, nutritiva. Mejora: añade limón.
+3. Ensalada de lechuga, tomate y cebolla. Base: lechuga, tomate, cebolla. Prioridades: rápida, nutritiva. Mejora: añade aguacate.
+4. Ensalada de pepino y tomate. Base: pepino, tomate. Prioridades: rápida, barata, nutritiva. Mejora: añade limón y pimienta.
+5. Ensalada de aguacate con cebolla. Base: aguacate, cebolla. Prioridades: rápida, nutritiva. Mejora: añade tomate.
+6. Ensalada de habichuela y zanahoria. Base: habichuela, zanahoria. Prioridades: barata, nutritiva. Mejora: añade limón.
+7. Ensalada de papa y huevo. Base: papa, huevo. Prioridades: barata, llenadora. Mejora: añade zanahoria cocida.
+8. Ensalada de remolacha con huevo. Base: remolacha, huevo. Prioridades: barata, nutritiva, llenadora. Mejora: añade zanahoria.
+9. Ensalada de zanahoria rallada con limón. Base: zanahoria, limón. Prioridades: rápida, barata, nutritiva. Mejora: añade repollo rallado.
+10. Ensalada de tomate con aguacate. Base: tomate, aguacate. Prioridades: rápida, nutritiva. Mejora: añade cebolla.
+11. Ensalada de repollo con zanahoria. Base: repollo, zanahoria. Prioridades: rápida, barata, nutritiva. Mejora: añade limón.
+12. Ensalada fría de coditos. Base: pasta corta, zanahoria opcional, arveja opcional. Prioridades: barata, llenadora. Mejora: añade arveja y zanahoria.
+13. Ensalada de arveja y zanahoria. Base: arveja, zanahoria. Prioridades: barata, nutritiva. Mejora: añade papa cocida.
+14. Ensalada de cebolla y tomate. Base: cebolla, tomate. Prioridades: rápida, barata, nutritiva. Mejora: añade cilantro.
+15. Ensalada de lechuga con remolacha. Base: lechuga, remolacha. Prioridades: barata, nutritiva. Mejora: añade zanahoria.
 
 ## Criterio recomendado para sembrarlas en la app
 
