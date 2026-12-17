@@ -1,92 +1,87 @@
-# Nevera Fácil 🫕
+<h1 align="center">Nevera Fácil 🫕</h1>
 
-> Marca lo que tienes y te decimos qué puedes cocinar.
+<p align="center"><sub><strong>🇺🇸 English</strong> · <a href="docs/README.es.md">🇪🇸 Español</a></sub></p>
 
-App web que recomienda recetas según lo que tienes en tu nevera, lo que priorizas, y lo que te falta poco para completar.
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Tailwind-4-38bdf8?logo=tailwindcss&logoColor=white" alt="Tailwind 4">
+  <img src="https://img.shields.io/badge/tests-Vitest-729b1b?logo=vitest&logoColor=white" alt="Vitest">
+  <img src="https://img.shields.io/badge/deploy-Vercel-black?logo=vercel" alt="Vercel">
+</p>
 
-## Stack
+<p align="center"><strong>Tick what's in your fridge and see what you can cook right now, what you're one or two ingredients away from, and the smallest shopping list that unlocks the most recipes.</strong></p>
 
-- **Framework:** Next.js 15 (App Router)
-- **Lenguaje:** TypeScript
-- **Estilos:** Tailwind CSS v4
-- **Componentes:** shadcn/ui
-- **Testing:** Vitest
-- **Base de datos:** Supabase Postgres (pendiente — actualmente usa datos mock)
-- **Deploy:** Vercel
+<p align="center">
+  <img src="docs/screenshots/home.png" width="190" alt="Home">
+  <img src="docs/screenshots/ingredientes.png" width="190" alt="Pick your ingredients">
+  <img src="docs/screenshots/resultados.png" width="190" alt="Results">
+  <img src="docs/screenshots/receta.png" width="190" alt="Recipe">
+  <img src="docs/screenshots/compra.png" width="190" alt="Minimal shopping list">
+</p>
+<p align="center"><sub>Screenshots with the sample data (15 Colombian recipes). The interface is in Spanish.</sub></p>
 
-## Cómo correrlo
+## Features
+
+| Screen | What it does |
+| --- | --- |
+| **Home** | Pick the meal (breakfast, lunch, dinner, snack) and what matters today: quick, cheap, healthy or filling. |
+| **"I only have…"** | Tick your ingredients by category, with search. |
+| **Results** | Recipe cards grouped as *Ready to cook*, *Almost there*, *Fastest* and *Cheapest*. |
+| **Recipe** | Nutrition, ingredients, steps and a cost breakdown in Colombian pesos. |
+| **Minimal shopping** | The missing ingredients that unlock the most recipes, with an estimated total. |
+
+## How it works
+
+```mermaid
+flowchart LR
+  pick["Meal + priorities<br/>+ ingredients you have"] --> match["Matching engine"]
+  seed[("27 ingredients<br/>15 recipes")] --> match
+  match --> score["Score =<br/>0.45 ingredients + 0.20 priorities<br/>+ 0.15 cost + 0.10 time + 0.10 nutrition"]
+  score --> ready["Ready to cook<br/>(all main ingredients)"]
+  score --> almost["Almost there<br/>(1–2 missing)"]
+  almost --> shop["Minimal shopping list"]
+  cost["Cost engine (COP)"] --> score
+  nut["Nutrition engine<br/>kcal · protein · carbs · fat"] --> score
+```
+
+Pantry basics (salt, oil, sugar, pepper, butter, margarine, water) never block a recipe and never count as missing.
+
+## Getting started
 
 ```bash
-# Instalar dependencias
+git clone https://github.com/Santiagoc57/FoodAPP.git
+cd FoodAPP
 npm install
-
-# Iniciar servidor de desarrollo
-npm run dev
-
-# Correr tests
-npm test
-
-# Build de producción
-npm run build
+npm run dev        # http://localhost:3000
 ```
 
-El servidor corre en `http://localhost:3000`.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | development server |
+| `npm run build` | production build |
+| `npm test` | tests (Vitest) |
+| `npm run lint` | linting |
 
-## Estructura de carpetas
+The app runs on sample data today. A Supabase schema is ready in `supabase/schema.sql` for the next step.
 
-```
-src/
-├── app/                         # Pantallas (Next.js App Router)
-│   ├── page.tsx                 # Home
-│   ├── ingredientes/page.tsx    # Selector "Solo tengo…"
-│   ├── resultados/page.tsx      # Resultados con tarjetas
-│   ├── receta/[slug]/page.tsx   # Detalle de receta
-│   └── compra-minima/page.tsx   # Lista de compra mínima
-├── components/
-│   └── recipe/RecipeCard.tsx    # Tarjeta de receta reutilizable
-├── lib/
-│   ├── data/                    # Datos mock (seed)
-│   │   ├── seed-ingredients.ts  # 27 ingredientes (20 + 7 pantry)
-│   │   └── seed-recipes.ts      # 15 recetas colombianas
-│   ├── engines/                 # Lógica de negocio
-│   │   ├── matching.ts          # Motor de matching y scoring
-│   │   ├── cost.ts              # Cálculo de costos
-│   │   └── nutrition.ts         # Cálculo nutricional
-│   └── utils/                   # Utilidades
-│       ├── constants.ts         # Labels, colores, pesos
-│       ├── format.ts            # Formateo de COP, calorías, etc
-│       └── units.ts             # Conversión de unidades
-└── types/                       # Tipos TypeScript
-    ├── ingredient.ts
-    ├── recipe.ts
-    └── matching.ts
+## Project structure
+
+```text
+src/app/                 screens: home, ingredientes, resultados, receta/[slug], compra-minima
+src/components/recipe/   RecipeCard
+src/lib/data/            sample data: ingredients and recipes
+src/lib/engines/         matching.ts, cost.ts, nutrition.ts
+src/lib/utils/           labels, COP formatting, unit conversion
+src/types/               Ingredient, Recipe, Matching
+__tests__/               engine tests
 ```
 
-## Pantallas
+## Tech stack
 
-1. **Home** — Selección de tipo de comida (desayuno/almuerzo/cena/snack) y prioridades (rápido/barato/saludable/llenador)
-2. **Solo tengo…** — Selector de ingredientes con búsqueda y categorías
-3. **Resultados** — Tarjetas agrupadas: "La puedes hacer ya", "Te falta poco", "Más rápidas", "Más baratas"
-4. **Detalle de receta** — Nutrición, ingredientes, pasos, desglose de costo
-5. **Compra mínima** — Lista de ingredientes faltantes que desbloquean más recetas
+Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Vitest · Supabase Postgres (planned) · Vercel.
 
-## Motor de matching
+## Docs
 
-- Los ingredientes base (sal, aceite, azúcar, pimienta, mantequilla, margarina, agua) **no bloquean recetas** ni cuentan como faltantes
-- "La puedes hacer ya" = todos los ingredientes principales presentes
-- "Te falta poco" = faltan 1 o 2 ingredientes principales
-- Score: `ingredientMatch*0.45 + priorityMatch*0.20 + cost*0.15 + time*0.10 + nutrition*0.10`
-
-## Comandos
-
-| Comando | Descripción |
-|---|---|
-| `npm run dev` | Servidor de desarrollo |
-| `npm run build` | Build de producción |
-| `npm test` | Correr tests |
-| `npm run lint` | Linting |
-
-## Documentación
-
-- [Decisiones técnicas](docs/decisions.md)
+- [Technical decisions](docs/decisions.md) (Spanish)
 - [Changelog](CHANGELOG.md)
